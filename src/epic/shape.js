@@ -1,3 +1,5 @@
+import {predict,predictSurface} from '../character/student.js'
+import {morph} from '../character/morph.js'
 import {updateHelpers} from './bind.js'
 import {normals,extent} from '../math/mesh.js'
 import {tapeSamples,readMeasures} from './tapes.js'
@@ -6,22 +8,18 @@ import {makeFitter} from './solve.js'
 // Evaluate the sparse identity basis in its native centimetres. Joint-only
 // components have already been propagated through the full skin during packing.
 export function deform(data,raw,out=new Float32Array(data.base.length)){
+  if(data.student)return predictSurface(data,raw,out)
   const {base,basis,basisOffsets,basisIds}=data
-  for(let i=0,q=0;i<base.length;i+=3,q++){
-    let x=0,y=0,z=0
-    for(let j=basisOffsets[q];j<basisOffsets[q+1];j++){
-      const w=raw[basisIds[j]],k=j*3
-      x=Math.fround(x+Math.fround(basis[k]*w));y=Math.fround(y+Math.fround(basis[k+1]*w));z=Math.fround(z+Math.fround(basis[k+2]*w))
-    }
-    out[i]=base[i]+x;out[i+1]=base[i+1]+y;out[i+2]=base[i+2]+z
-  }
-  return out
+  return morph(base,basisOffsets,basisIds,basis,raw,out)
 }
 
 function estimateJoints(data,p,raw) {
   const {jointBase,jointBasis,shapeCount}=data
   const joints=new Float32Array(jointBase.length)
-  for(let i=0,q=0;i<joints.length;i++){
+  if(data.jointPredictor){
+    const input=raw.subarray?raw.subarray(shapeCount):raw.slice(shapeCount)
+    joints.set(predict(data.jointPredictor,input,new Float64Array(joints.length)))
+  }else for(let i=0,q=0;i<joints.length;i++){
     let v=jointBase[i]
     for(let j=shapeCount;j<raw.length;j++)v+=jointBasis[q++]*raw[j]
     joints[i]=v

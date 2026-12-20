@@ -1,20 +1,29 @@
+import {migratedURL} from '../character/compatibility.js'
 import {web} from './host.js'
 
 // The inventory is a hint for optional assets only. Every actual read still
 // goes through the verified package reader. Legacy servers have no inventory.
 let available,local
 export function setPackageInventory(keys){available=new Set(keys)}
+export function addPackageFiles(keys){for(const key of keys)available?.add(key)}
 export function hasPackageFile(key){return !available||available.has(key)}
 export function usePageReader(reader){local=reader}
 export function pageTables(){return local?.tables}
 export function packFetch(url,init){
-  if(!local)return fetch(url,init)
+  if(!local){
+    if(!import.meta.env?.HUMANOIT_PROFILE_ONLY)return fetch(url,init)
+    const file=new URL(url,location.href)
+    const path=file.origin===location.origin&&migratedURL('Addons'+file.pathname)
+    return fetch(path||url,init)
+  }
   const file=new URL(url,location.href)
   if(file.origin!==location.origin||file.username||file.password||file.search||file.hash||
     (init?.method&&init.method!=='GET'))throw Error('Expected a local package file.')
   return local.read(file.pathname.slice(1),init?.signal)
 }
 export function packImage(path,url){
+  const migrated=migratedURL('Addons/'+path)
+  if(migrated)return migrated
   return local?local.images?.get(path)??'data:,':url
 }
 
@@ -23,7 +32,7 @@ export function packImage(path,url){
 // one-shot reply channels, never receiving credentials or filesystem paths.
 const init='humanoit-pack-init',request='humanoit-pack-read'
 export function attachPack(worker){
-  if(!web)return worker
+  if(!web||import.meta.env?.HUMANOIT_PROFILE_ONLY)return worker
   if(local){
     const reader=local
     worker.addEventListener('message',async event=>{
@@ -63,7 +72,7 @@ function fromPage(path,signal){
 
 // Install before solver modules evaluate. No network await between handling
 // init and installing the solver's own handler for the following message.
-export const workerPack=web&&typeof DedicatedWorkerGlobalScope!=='undefined'&&self instanceof DedicatedWorkerGlobalScope?
+export const workerPack=web&&!import.meta.env?.HUMANOIT_PROFILE_ONLY&&typeof DedicatedWorkerGlobalScope!=='undefined'&&self instanceof DedicatedWorkerGlobalScope?
   new Promise(resolve=>{
     function receive(event){
       if(event.data?.type!==init)return

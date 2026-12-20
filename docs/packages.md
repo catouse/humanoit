@@ -1,10 +1,28 @@
 # Humanoit packages
 
-## Download editor files
+## Browser preview
 
-On [localhost](http://localhost:5848/editor) or the website, use the [Companion install options](companion.md#first-use) and approve the connection on your computer. In an existing workspace open **Settings → Integrations → Packages → Set up editor files**.
+The local web editor opens Petite without the Companion installer or package setup. The first load requests a manifest and about 83 MB of character files. Reopening checks the manifest and reuses verified browser cache entries. Clearing site data or switching origins requires another download. The [content library](#humanoit-content-library), landmark models and anatomy load when used.
 
-The editor lists the missing components. Review the terms and press **Download** once. It prepares the body first, then the other models, tables, textures, photo landmarks, anatomy and starter content. These files total up to about 186 MB, in addition to the installer and any missing tools. Shared archives count once. Allow additional space for converted files and temporary working files. An existing installation can be much smaller.
+Set `HUMANOIT_PREVIEW_HOME` in `.env.local` to a private directory outside the checkout. An explicit `HUMANOIT_HOME` takes precedence. The directory must contain `PrivateAssets/CharacterRuntime`, `PrivateAssets/Materials` and `PrivateAssets/Library`. To stage the three optional tools from verified local packages, run `node scripts/character-runtime/stage-features.mjs <packages-directory> <preview-home>`. Restart the preview after changing the character data.
+
+Run `npm run dev` or run `npm run build:web` followed by `npm run preview:web`. Use `npm run test:web` after building. The local server provides the private files separately. The static build alone cannot serve a character. A release needs approved sources for the character manifest, objects, worker inputs and library objects. Keep private preview files out of release artifacts.
+
+### Saving and compatibility
+
+The browser builds animation rigs from the saved neutral identity. A new joints-only rig needs no generated files. A rig with expressions stores the fitted shapes with the project. Existing version 1 rigs retain their original attachments. Keep an original project copy when moving between editor versions.
+
+Browser face exports can use the editable `.face.json` format. A private preview with the matching migration records also supports binary face output, six-part templates, custom mesh fitting and template conforming. A calibrated profile supplies the Athletic blend and Muscle definition controls. Connecting Companion alone does not add these resources to the browser build.
+
+The [v1.1 file inventory](#file-inventory) checks the older Companion pack. The browser preview generates skin relief when the original maps are absent and reads Athletic from a calibrated character profile. You can start a new Petite project without the legacy Momentum maps. Running `npm run projects:migrate` converts existing files only. It cannot fetch missing optional maps or create the preview directory from a v1.1 install.
+
+### Release configuration
+
+The packaged browser server accepts an approved version 1 manifest as JSON in `HUMANOIT_CHARACTER_MANIFEST`. Without it, character routes return 404. Each file must be available at `character/<sha256>` in the configured object store. The server resolves the three named worker inputs from those same objects. Library files including face matching, pose matching and anatomy use `library/<sha256>`. The build never uploads these objects. Preview files and paths must stay private.
+
+## Companion character packs
+
+The following setup and conversion notes apply to editions using the older character pack. For those editions, connect [Companion](companion.md#first-use), open **Settings → Integrations → Packages → Set up editor files**, review the terms and choose **Download**.
 
 Cancel stops the current job. Download again to reuse verified files. Setup checks every required file before reporting completion. Reopen a running workspace to refresh its workers. The [portrait hair generator](companion.md#optional-models-and-solvers) has its own **Download** action because its inputs restrict use to internal noncommercial research. Editing existing strands does not require it.
 
@@ -22,7 +40,7 @@ Humanoit generates both tooth arches, gums and enamel colors locally for the vie
 
 ### What a new computer still needs
 
-Petite’s authored measurements and clothing designs remain in the source tree. Companion prepares the underlying mesh and rig.
+The browser preview needs a current desktop browser and access to the preview server. The following requirements apply to Companion pack conversion.
 
 - The install command uses a compatible Node.js if available. Otherwise it downloads and verifies a private runtime under `~/Humanoit/Tools`. If character files are missing, Companion sets up its own Python 3.12 environment with NumPy and SciPy. The shading bake runs in JavaScript without a compiler.
 - Automatic character tool setup targets macOS 14 or newer on Apple silicon and Intel, Windows 10 or newer on x64, and Linux on x64 or ARM64. The Linux Python wheels require glibc 2.27 or newer. The Node runtime has its own system requirements.
@@ -41,21 +59,21 @@ Companion installs to `~/Humanoit/PrivateAssets/Companion/Imported` and `~/Human
 
 Bob Straight and Short Casual are retired. Older projects open without those styles and keep their saved settings. Choose another style in **Hair → Hairstyle**. Cached files can stay in place.
 
-If an optional package fails, setup continues with the other approved downloads. Choose **Open editor** once the required files are verified. Retry missing items in **Settings → Integrations → Packages**.
+If an optional package fails, setup continues with the other approved downloads. Choose **Open editor** once the required files are verified. Retry available downloads in **Settings → Integrations → Packages**. Some optional entries only verify prepared files you already have permission to use. Their SHA-256 hashes identify compatible files and do not provide download links.
 
 The [publisher manifest](../services/character-pins.json) identifies 23 inputs from 21 dependency archives in the pinned UE 5.9 revision. The [conversion catalog](../services/character-catalog.mjs) maps these to 15 required files. The [historical inventory](../services/character/provenance.json) describes how the original character pack was made, including nine decorative previews. Run `node services/character/verify.mjs` to check it against the current inventory.
 
 | Feature | Source and local handling |
 | --- | --- |
-| Character editor | 15 required files including body and head models, rig, DNA, shading and four tables. Nine thumbnails are optional. |
-| Skin, Athletic | Epic. Nine high-resolution skin maps and one alternate shape are optional prepared files. |
-| Soft Porcelain v1 | Optional Humanoit skin, 16.9 MB. Download through **Settings → Integrations → Packages → Humanoit Content Library** and select **Style → Skin → Library**. Gray controls roughness and optionally bump detail. Skin JSON and projects save the selection and controls. Each computer needs the same verified maps. |
-| Face and pose landmarks | [Google MediaPipe](../public/licenses/MediaPipe.txt). Direct downloads of 3.76 and 9.40 MB. Inference runs in the browser. |
-| Facial anatomy | [BodyParts3D](../public/licenses/BodyParts3D.txt). Fetch 15 pinned surfaces by HTTP range from the dated 20130619 archive, then weld, simplify and compress locally. Without the atlas, use the joint rig. |
+| Companion character pack | 15 required files including body and head models, rig, DNA, shading and four tables. Nine thumbnails are optional. |
+| Skin, Athletic | Epic. There is no public download or build script for the nine 2K maps in `Skin/` or `BodySources/Athletic.body`. A standard v1.1 install can show 0/9 and 0/1. Procedural skin works without the maps. Athletic blending requires the alternate shape. |
+| Soft Porcelain v1 | Optional Humanoit skin, 16.9 MB. Select **Style → Skin → Library**. Gray controls roughness and optionally bump detail. Skin JSON and projects save the selection and controls. Each computer needs the same verified maps. |
+| Face and pose landmarks | [Google MediaPipe](../public/licenses/MediaPipe.txt). Face and pose matching fetch 3.76 and 9.40 MB respectively on first use. Inference runs in the browser. |
+| Facial anatomy | [BodyParts3D](../public/licenses/BodyParts3D.txt). Upper face simulation and inspection use a 260 KB atlas prepared from 15 welded, simplified and compressed surfaces from the 20130619 archive. Without the atlas, use the joint rig. |
 | Lip relief | The editor generates a 512 × 256 height field. A custom lip map takes precedence until you remove it. |
-| Legacy Momentum | [Meta MHR v1.2.2](../public/body/NOTICE.txt). Prepared rig, ambient occlusion and skin maps. `scripts/body/pack.py` repacks the rig from local licensed inputs. It does not create both studio maps. |
+| Legacy Momentum | [Meta MHR v1.2.2](../public/body/NOTICE.txt). `scripts/body/pack.py` creates `Addons/body/momentum.fmr` from local inputs. With the rig alone, `packages:check` reports 1/3. Studio also reads `Addons/studio/momentum.skin` for skin optics and `Addons/studio/momentum.ao` for ambient occlusion. Neither map has a public download or build script. |
 | Stocking detail | Sakura Rabbit’s Stocking Tears project. Weave, folds, tear masks and contact data are local only. Rights review pending. No automatic download. Basic tears work without this package. |
-| [Footsie 2](#footsie-2) | Optional private standing study, fitted identity and surface detail. Local import only. |
+| [Footsie 2](#footsie-2) | Standing study and fitted identity. The website reads the files each action needs. |
 | [After Hours textile detail v1](#after-hours-textile-detail) | Optional local maps for clothing, hats, belts and footwear. The included garment recipes work independently. |
 | Photo to 3D hair | [SAFE-Hair setup](companion.md#optional-models-and-solvers) verifies publisher files and builds its own local reference template. **Internal noncommercial research only** with the current inputs. Read the [model and dataset terms](../public/licenses/SAFE-Hair.txt). Do not distribute the USC data or derived template. |
 | Cloth, speech, optional motion | Cloth setup fetches pinned NeDO dependencies. Speech requires licensed local models and the matching mapping. Keep additional motion libraries and research rigs private. See [native setup](companion.md). |
@@ -65,7 +83,13 @@ The [catalog](../services/package-catalog.mjs) describes groups and managed sour
 
 ### Footsie 2
 
-In **Settings → Integrations → Packages → Humanoit Content Library**, find **Footsie 2 · Standing study** or **Footsie 2 · Fitted identity** to see the status and [local use notice](../public/licenses/index.html#footsie2). Keep the original notices with your authorized copy. These optional packages have no public download. Keep inputs, converted data, projects containing that data and comparison images outside the source tree and distributable builds.
+**Feet → Shape → Foot identity → Footsie 2** applies the fitted preset. The web editor loads the fitted data and attachment when you use the card. Opening Anatomy or playing the 17-second test motion loads the corresponding files separately. The full standing study and fitted identity total 12 MB. [Content terms and attribution](../public/licenses/index.html#footsie2) apply.
+
+#### Maintainer conversion and older imports
+
+The v2 study uses a compact binding generated by [the conversion script](../scripts/foot-binding.mjs) from verified local inputs. It stores attachment indices, surface sample locations, toe adjustments and ankle calibration. The editor uses the character already installed on the user's computer. The original cage, rig, source photographs, reconstruction, recordings and raw study maps stay outside the library. The v1 manifests remain local imports.
+
+Run `npm run library:publish -- footsie2 --dry-run` and `npm run library:publish -- footsie2-profile --dry-run` to verify both public manifests before release. Publish both with the [library release procedure](#humanoit-content-library) before enabling the new site catalog.
 
 From the editor source directory, import either or both authorized sets with the corresponding command.
 
@@ -89,7 +113,7 @@ node scripts/packages.mjs import-footsie2-profile "$FIT"
 
 ### Using the foot study
 
-The fourth preset, **Feet → Shape → Foot identity → Footsie 2**, applies the local profile to either side or both. Disable **Include toe pose** to keep authored bends. **Open Footsie 2 study** creates a separate draft with the lighting, matched close-up and the first frame of the barefoot loop. Save the project to retain edits. Other machines need the same local packages to reproduce the fitted surface.
+The fourth preset, **Feet → Shape → Foot identity → Footsie 2**, applies the fitted profile to either side or both. Disable **Include toe pose** to keep authored bends. **Open Footsie 2 study** creates a separate draft with the lighting, matched close-up and the first frame of the barefoot loop. Save the project to retain edits. Other machines need the same installed packages to reproduce the fitted surface.
 
 - **Proportions** adjusts fat distribution and padding. **Toe gaps** multiplies the resting gaps. Contact can change the visible spacing.
 - **Plantar response** controls how tissue compresses and recovers. **Toe springs** controls unloaded bend, stiffness and damping. Both effects default to zero on older characters. Explicit bend keys take precedence.
@@ -118,14 +142,14 @@ Run `node scripts/qa/package-sources.mjs` to check the editor package and Python
 
 ## Humanoit Content Library
 
-**Sora 05** and **Shadow Blonde · Layered Waves** are separate Humanoit downloads. New installs offer both during editor setup. Existing users can open **New content** or **Settings → Integrations → Packages**, then choose **Download** beside either item. Both work with Companion library protocol 1. No project import is needed.
+On the website, browsing the library loads previews. Selecting an item downloads the files it needs from the same site. The editor checks each file’s size and SHA-256 before use and saves verified files in browser Cache Storage. Files are shared across projects in this browser. Clearing site data or browser storage eviction means the next use downloads them again. If storage is full, the editor can still use a verified download for the current session.
 
-- **Face → Shape → Face presets → Sora 05** applies the editable face, brows, skin, lips, smoothing and neck fit. The editor includes finished portraits for Neutral, Anime and Sora 05. The picker displays these images without rendering the faces. The Sora 05 recipe still comes from Companion. Lighting is optional. The current hair, clothing and expression stay in place.
+- **Face → Shape → Face presets → Lexi or Sora 05** applies the editable face and appearance settings. You can include saved lighting. Hair, clothing and expression stay in place.
 - **Hair → Hairstyle → Library → Shadow Blonde · Layered Waves** applies the 20,000-strand cut with its painted roots and saved edits. The package includes a mannequin preview. Applying the style copies the editable source into the project. Existing workspace files and personal styles remain independent.
 
-**Humanoit Starter v5** is included with the editor. Expand it in Packages to see the Petite and Anime bodies, Neutral and Anime faces, one hand identity, three foot identities and the clothing presets.
+**Humanoit Starter v6** is included with the editor. Expand it in Packages to see the Petite and Anime bodies, Neutral and Anime faces, one hand identity, four foot identities and the clothing presets.
 
-[Open the Anime starter](editor.md#start-with-anime) to use an editable fit, gesture, illustrated face and complete outfit. The two Anime cards are available with the standard character installation. The complete character uses Shadow Blonde when that verified package is already installed and the procedural Waves cut otherwise. Selecting the card never downloads a package or searches private project folders. Installing a hairstyle later leaves existing projects unchanged.
+[Open the Anime starter](editor.md#start-with-anime) to use an editable fit, gesture, illustrated face and complete outfit. The two Anime cards are available with the standard character installation. Opening the complete Anime starter on the website downloads Shadow Blonde on first use. Reopening a saved project keeps its own hairstyle.
 
 In **Clothing → Library**, pick a complete look from the [After Hours collection](../src/content/night.js) or add individual garments, shoes and accessories. Wearing a look replaces the clothing stack in a single undoable edit. The Onyx moto jacket is a separate outer layer that fits over the Black long sleeve. Six distinct looks share the existing tights and shoes where appropriate. Select Heather’s Slouch knit and adjust **Front tuck** to wear the alternate tuck. New Petite projects still start in Sand. Their IDs, labels and starter outfit live in [the starter catalog](../src/content/starter.js). The editor fits the recipes to the separately installed character. Optional stocking maps keep their own installation and terms.
 
@@ -137,15 +161,11 @@ In **Hands → Shape → Hand identity**, apply Tapered almond to either hand or
 
 **Open crossed hands study** opens a separate Petite draft with the paired gesture, camera and lighting. Choose a standard view to leave the close-up. The example uses the optional Soft Porcelain skin. The hand controls and nails also work with procedural skin.
 
-In **Feet → Shape → Foot identity**, choose a side or both feet and apply Defined instep, Soft Porcelain or Forefoot contact. Turn off **Include toe pose** to retain the current toe bends and spread. The preset leaves the character’s stance, body, global skin and accessories intact. The foot profile named Soft Porcelain works without the optional skin package. The matching full-body skin is a separate choice in Style → Skin.
+In **Feet → Shape → Foot identity**, choose a side or both feet and apply Defined instep, Soft Porcelain, Forefoot contact or Footsie 2. Turn off **Include toe pose** to retain the current toe bends and spread. The preset leaves the character’s stance, body, global skin and accessories intact. The foot profile named Soft Porcelain works without the optional skin package. The matching full-body skin is a separate choice in Style → Skin.
 
 **Save current** stores the selected foot or the asymmetric pair in this browser for reuse across projects on the same site. The editor generates thumbnails locally using the installed character. Applying a preset copies its settings into the character, so renaming or deleting the library entry leaves existing projects unchanged.
 
-On workspace open the editor checks each library revision against Companion’s verified files. Installed first-party packages can update automatically when a newer version has the same publisher, source and terms. New downloads, changed terms and external assets still require review. Private entries use authorized local files only. Unavailable revisions can be retried in Packages. Older files remain in the private store.
-
-**Soft Porcelain v1** is the first independent download. Setup shows the extra size and terms before Download. You can also install it individually. A missing skin leaves procedural skin available. Folder users can provide the three matching files under `Addons/skin/porcelain/`. Existing users with a complete character installation skip startup setup. The project bar offers **New content** once per catalog in this browser. Opening Packages dismisses the offer without downloading anything. If **Update Companion** appears, expand **How to update Companion** for the verified installer command. Previously installed files stay in place. The editor checks library support before requesting any new files.
-
-If a project uses a missing skin, **Style → Skin → Open Packages** takes you to the download. The preview uses procedural skin in the meantime. Finishing the download reapplies the saved selection automatically. A material bake requires the selected maps or an explicit switch to Procedural. Retry a cancelled download to reuse already verified maps.
+**Style → Skin → Library → Soft Porcelain** downloads three maps totaling 16.9 MB. Both relief choices reuse these maps. If the download fails, choose Procedural and select the skin again to retry. A material bake needs the selected maps.
 
 ### Create and share accessories
 
@@ -165,11 +185,7 @@ Each design supplies a name, default side, optional digit (omitting it means ank
 
 Local packages need no site or Companion change. For a reviewed catalog release, run `npm run library:accessories -- /path/to/collection.accessories.json`. This validates the file and prints the inventory and catalog entries without installing or uploading anything. Use the exact file bytes at the indicated private pack key. Add the inventory entry to [pack-files.json](../services/pack-files.json) and the catalog entry to [accessory-catalog.json](../services/accessory-catalog.json). Fill in the publisher, license and terms, check ID uniqueness and approve distribution before enabling downloads. Follow the import, verification and release steps below with that package ID. The included silver recipes use the compact normalized export as their pinned file and are excluded from remote publication.
 
-### Lexi · local face package
-
-Use an authorized copy of `lexi.face` v1. Place it in `~/Humanoit/PrivateAssets/Epic/Addons/faces/` and run `npm run library:import -- lexi` from the source checkout. Companion checks the size and SHA-256 before installing the recipe and portrait in private storage.
-
-Check **Settings → Integrations → Packages** for verification, then open **Face → Shape → Face presets → Lexi**. The face preserves your hair, body and expression. Saved lighting is optional. Matching project and personal copies share one card. The editor hides the card on machines without the package or a saved copy. See the [local use notice](../public/licenses/index.html#local-faces).
+To preview the public library locally, put verified objects under `$HUMANOIT_HOME/PrivateAssets/Library`, each named by its SHA-256. Use the same `HUMANOIT_HOME` for the Petite development server. To check a staged release without uploading, set `HUMANOIT_LIBRARY_ROOT` to that Library directory and run `npm run library:publish -- lexi --dry-run`. The publisher derives the separately pinned JPEG preview from the verified Lexi recipe.
 
 ### Maintaining a release
 
@@ -178,3 +194,25 @@ Check **Settings → Integrations → Packages** for verification, then open **F
 3. Run `npm run library:import -- porcelain` for local Companion. Run `npm run library:publish -- porcelain --dry-run` to verify the complete package offline. Neither command publishes anything.
 4. For an approved release, `npm run library:publish -- porcelain` uploads only pinned files to the private Railway companion bucket under `library/`, verifies each by reading it back, then publishes the manifest. Release the site with its matching allowlist, and the updated Companion for the initial rollout. The server streams only listed objects from `https://humanoit.dev/library/<sha256>`. Each new catalog still needs a site release. Compatible data additions reuse the same Companion.
 5. Companion verifies files on download and on read under its private Packages/Library directory. Downloads are data only. New procedural behavior belongs in the editor. Never add a private reference or third-party model to a Humanoit package.
+
+## Opening older projects in the web editor
+
+Open the original as usual. The editor uses the embedded character when available. If a retired preset has no embedded rig, choose a rigged save with the same neutral shape. Recovery checks the rig signature, shape settings and the required attachment hashes. Without a matching source, keep the original and use the previous editor.
+
+The browser reads standard body and face DNA directly from a project. It verifies the original rig and mesh layout, matches separate body vertices to the current character and uses the original paint layout when the project includes a combined body. No extra installation is needed for these files.
+
+Painted textures without their old layout or a third-party face with rounded joint rotations can trigger a one-time Companion connection. Companion reads its existing verified DNA package. If missing, the editor offers **DNA and posing** with the publisher terms and download size. Review the terms before choosing **Download**. Canceling leaves the project unchanged. The project stays on the computer.
+
+When conversion is needed in a connected Projects folder, the editor creates a separate `converted.humanoit` copy after opening the character. For dropped files, read-only folders or name conflicts, use **Save As** and choose a new name. The private bundle keeps the original character attachments and any necessary verified face record. Converted texture overrides use the Petite layout. Reopening the copy requires no DNA setup. Keep converted projects private. This migration does not install the optional skin maps, export tables or custom fitting templates.
+
+## Additional resources for a local preview
+
+To upgrade a private profile that already has the Muscle definition field, run `node scripts/character-runtime/bake-body.mjs /private/old-preview /private/new-preview`. Use a new sibling directory. This reads the installed Athletic and regional references, records shape and skeleton offsets and checks joint membership, handle placement and held-out neck weights. The output is a private calibration. Set `HUMANOIT_PREVIEW_HOME` in `.env.local` to that new directory before migrating other resources.
+
+Keep a copy of the original project. For a workstation with an authorized previous installation, run `npm run projects:migrate` once with the preview path configured as above. The converter reads installed package files. It does not install software, download packages, change saves or remove the old installation. If a required input is missing, use the previous Companion's package settings on that workstation, then rerun the command. Restart the preview and check **Settings → Packages → Optional local resources**. Open the original and use Save As for the first converted copy.
+
+The local server reads the converted files in `PrivateAssets/ProjectMigration` separately from the character runtime. Keep this directory with the preview, including when moving the preview to a new machine. Private conversion still supplies fitting layouts and passes, face and body compatibility records and nine skin detail maps. Each detail map is resampled once into the Petite layout with its tangent normals reoriented. When opening a project with untagged texture overrides, the editor converts the images using the combined fitting template. Save As keeps the converted images in the new bundle. Projected face photos and repeatable skin swatches need no conversion. The eye overlays use the live lid curves. Saving a project does not embed those files. Keep conversion output private and out of source control, release manifests, web builds and installers. Other machines need their own compatible installation.
+
+Version 3 bundles with retired presets can recover their editable body and face from their own verified version 1 rig. The original full-length FaceROM selection is unavailable. A project that also selected the expression review reel keeps that reel. Custom or unknown ranges are rejected.
+
+If the preset is missing and the project has no rig, use a rigged sibling with identical shape settings. Run `npm run projects:recover -- original.forma rigged-copy.forma /private/path/recovered.humanoit`. Both inputs stay unchanged. The command verifies the donor identity and attachment hashes, refuses to overwrite a file and writes a new private copy with the missing sources. Keep that copy private.

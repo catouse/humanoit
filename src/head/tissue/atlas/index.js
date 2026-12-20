@@ -1,3 +1,5 @@
+import {directLibrary} from '../../../platform/library-cache.js'
+import {featureBytes} from '../../../platform/features.js'
 // Orbital and upper facial anatomy from BodyParts3D 4.0. See public/licenses/BodyParts3D.txt for provenance.
 // Patient left, superior, anterior. Units are millimetres in the scleral midpoint frame.
 import {inflateSync} from 'fflate'
@@ -15,8 +17,17 @@ export const skullLandmarks={
   leftInfraorbital:[29.81,-23.69,10.05],rightInfraorbital:[-29.81,-24.04,9.92]
 }
 
+let atlas,pending
+export function prepareAtlas(){
+  if(!directLibrary||atlas)return Promise.resolve()
+  return pending??=featureBytes('anatomy').then(bytes=>{
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+    JSON.parse(text)
+    atlas=text
+  }).finally(()=>{pending=null})
+}
 export function skullAtlas(){
-  const data=tables['Addons/anatomy/atlas.json']
+  const data=directLibrary?atlas:tables['Addons/anatomy/atlas.json']
   if(!data)throw Error('Tissue simulation needs the Facial anatomy package. See Settings → Packages.')
   const packed=JSON.parse(data)
   const bones={}

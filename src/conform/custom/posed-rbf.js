@@ -1,9 +1,9 @@
 import {Reader,requireDNA,equalBytes} from '../../dna/format.js'
 
-// Parse offsets from the known assembly archive only. Never take a size or
-// offset from the candidate. rbfb 1.0 is LOD indices, size-prefixed solvers,
+// Use only trusted offsets. The project reader verifies the complete range
+// list before using it. rbfb 1.0 is LOD indices, size-prefixed solvers,
 // then poses. Only raw XYZW samples may change in a posed neutral.
-function ranges(template){
+export function ranges(template){
   const r=new Reader(template),out=[]
   const skip=()=>r.take(r.u32()*2)
   skip()

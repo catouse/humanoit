@@ -51,8 +51,9 @@ export async function register(g,p,points){
   return {matrix:matrix.toArray(),rms}
 }
 
-export function targetSurface(g,registration){
+export function targetSurface(g,registration,full=false){
   g.applyMatrix4(new Matrix4().fromArray(registration.matrix))
+  if(full)return new MeshBVH(g)
   // Skip hair at the back, shoulders and unrelated geometry before indexing.
   const box=new Box3(new Vector3(-92,-160,-46),new Vector3(92,96,125))
   const index=g.index.array,p=g.attributes.position.array

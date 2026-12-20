@@ -41,7 +41,7 @@ export function markerSet(db){
   for(const p of db.patches){
     const vertex=db.markers['gizmo_'+p.id]
     p.mirror=other(p.id)
-    p.limits=limits(db,p)
+    if(db.bounds)p.limits=limits(db,p)
     if(vertex===undefined)continue
     gizmos.push({id:p.id,vertex,label:title(p.id)+suffix(p.id),mirror:p.mirror,region:p.id,limits:p.limits})
   }

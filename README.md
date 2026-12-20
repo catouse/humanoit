@@ -16,7 +16,7 @@
 
 [![Donate any amount via Stripe](https://img.shields.io/badge/Donate-any_amount-46672f?style=for-the-badge)](https://humanoit.dev/donate)
 
-[Run locally](#run-locally) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
+[Run locally](#run-locally) · [简体中文](docs/zh-CN.md) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -37,22 +37,18 @@ Sculpt a smile. Comb and trim individual locks of hair. Draw a 2D pattern, sew t
 <a href="docs/images/tiptoe.webp"><img src="docs/images/tiptoe.webp" width="17.2%" alt="Side view of a raised heel with the toes flexed against the floor"></a>
 </p>
 
-The editor runs in desktop Chrome or Edge. **Humanoit Companion is required**, even for the first character. It prepares the character files on your computer and runs optional tools such as [cloth simulation](docs/companion.md#optional-models-and-solvers). You choose where to save your projects.
+The local browser preview opens Petite in desktop Chrome or Edge without Companion. You choose where to save your projects. Native tools such as [cloth simulation](docs/companion.md#optional-models-and-solvers) still use Companion.
 
 ## Run locally
 
-Use **Node.js 22.12 or newer**. From the repository root, run
+Use **Node.js 22.12 or newer**. This preview needs a [prepared private asset directory](docs/packages.md#browser-preview). Set `HUMANOIT_PREVIEW_HOME` in the ignored `.env.local` file to its absolute path. From the repository root, run
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [localhost:5848/editor](http://localhost:5848/editor). The first setup downloads up to about **186 MB** of editor files, plus the installer and any missing tools. No AI account is required.
-
-1. **Start Companion.** Review **Show command**, copy the Terminal or PowerShell command and run it in a second terminal. Leave it open. If Companion is already running, go straight to **Connect**.
-2. **Connect and download.** Verify the editor address in the approval window, choose **Allow connection**, review the listed packages and terms, then choose **Download**.
-3. Choose your Projects folder from **Open** or **Save As**. With **Remember this connection** enabled, Humanoit reconnects until you choose **Disconnect** in **Settings → Integrations → Companion**. If Companion stops, use the same command to start the installed copy.
+Open [localhost:5848](http://localhost:5848/) and choose **New Project**. The browser downloads about 83 MB of character data on first use. Choose a Projects folder from **Open** or **Save As**.
 
 [First launch and troubleshooting](docs/editor.md#first-launch) · [System requirements](docs/packages.md#what-a-new-computer-still-needs) · [What runs locally](docs/companion.md#what-runs-where)
 

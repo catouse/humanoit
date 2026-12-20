@@ -36,3 +36,4 @@
   .digit-library-pick.digit-library-featured{flex-direction:column;text-align:center}
   .digit-library-featured .digit-library-thumb{width:100%}
 }
+.digit-library-thumb.library-foot-icon{display:grid;place-items:center;color:var(--sub)}

@@ -32,6 +32,9 @@ function halfEdges(body){
 
 function nearest({t,first,opposite},p,id,o,direction){
   const dir=normalized(direction)
+  // Interior edges closer than float32 position precision are tied.
+  // Keep traversal order rather than oscillating between tape anchors.
+  const precision=Math.max(1,Math.abs(o[0]),Math.abs(o[1]),Math.abs(o[2]))*2**-23
   function dist(v){
     const diff=sub(v,along(o,dir,dot(sub(v,o),dir)))
     return dot(diff,diff)
@@ -44,8 +47,13 @@ function nearest({t,first,opposite},p,id,o,direction){
     const normal=cross(dir,cross(delta,dir)),len=f(Math.sqrt(l2))
     const c=along(a,delta,f(f(dot(sub(o,a),normal)/dot(delta,normal))/len))
     const u=l2<1e-16?.5:Math.min(1,Math.max(0,f(dot(sub(c,a),delta)/len)))
-    const distance=dist(l2<1e-16?weighted(a,b,.5):along(a,delta,u))
+    // At a vertex the incoming and outgoing edges must score the same
+    // point. In float32 a + (b - a) can differ from b, causing the walk
+    // to stop when it "improves" by revisiting the very same vertex.
+    const hit=u===1?b:u===0?a:l2<1e-16?weighted(a,b,.5):along(a,delta,u)
+    const distance=dist(hit)
     if(!(distance<best))return false
+    if(!nextVertex&&u>0&&u<1&&Math.sqrt(best)-Math.sqrt(distance)<=precision)return false
     best=distance
     nextVertex=u<=0||u>=1
     nextPoint=nextVertex?single(u>=1?ib:ia):[ia,ib,ib,f(1-u),u,0]
@@ -99,6 +107,21 @@ function nearest({t,first,opposite},p,id,o,direction){
   return bc
 }
 
+// A projected hit can miss a shared vertex by a fraction of a float32
+// position step. Seed the next walk at that vertex just as for an exact
+// hit. The barycentric coordinates of the measured point stay unchanged.
+export function nextTapeVertex(p,bc){
+  const [a,b,c,u,v,w]=bc
+  if(a===b||v<.9999&&w<.9999)return a
+  const id=v>w?b:c
+  for(let k=0;k<3;k++){
+    const x=p[3*id+k]
+    const hit=u*p[3*a+k]+v*p[3*b+k]+w*p[3*c+k]
+    if(Math.abs(hit-x)>Math.max(1,Math.abs(x))*2**-23)return a
+  }
+  return id
+}
+
 export function sampleMeasurements(data,p,n){
   const he=halfEdges(data)
   return data.contours.map(({type,vertex:v,normal})=>{
@@ -123,7 +146,7 @@ export function sampleMeasurements(data,p,n){
       const a=point(p,v[q-1]),d=sub(point(p,v[q]),a)
       for(let j=0;j<steps;j++){
         const bc=nearest(he,p,start,along(a,d,f(j/(steps-1))),dir)
-        start=bc[0];tape.push(bc)
+        start=nextTapeVertex(p,bc);tape.push(bc)
       }
     }
     return tape

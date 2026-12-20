@@ -8,7 +8,8 @@ import {tmpdir} from 'node:os'
 import {cp,mkdir,mkdtemp,readdir,rm,symlink,writeFile} from 'node:fs/promises'
 import {companionPaths} from '../../services/humanoit-home.mjs'
 import {characterBase,generatedKeys,managedFolder,requiredKeys} from '../../services/character-catalog.mjs'
-import {contactKey,fileRoute,modelRoute,packageBase,textileKeys,footsieKeys} from '../../services/package-catalog.mjs'
+import {localFeet} from '../../services/content-catalog.mjs'
+import {contactKey,fileRoute,modelRoute,packageBase,textileKeys} from '../../services/package-catalog.mjs'
 import {availableFiles,readMountedFile} from '../../services/package-store.mjs'
 import {packageHandler} from '../../services/package-service.mjs'
 import {loadTables} from '../../services/epic-data.mjs'
@@ -89,8 +90,10 @@ test('read-only optional data works independently alongside installed stocking d
   assert.equal((await get(fileRoute(key))).status,404)
   await assert.rejects(readMountedFile(key,pack,root,source),/checksum/)
   await rm(path)
-  await symlink(join(pack,contactKey),path,'file')
-  await assert.rejects(readMountedFile(key,pack,root,source),/link/)
+  let linked=false
+  try{await symlink(join(pack,contactKey),path,'file');linked=true}
+  catch(error){if(process.platform!=='win32'||error.code!=='EPERM')throw error}
+  if(linked)await assert.rejects(readMountedFile(key,pack,root,source),/link/)
 })
 
 test('existing add-ons are reused, while generated models stay in the managed store',async t=>{
@@ -148,6 +151,7 @@ test('private textile import verifies the entire set and leaves unrelated files 
 
 test('Footsie local imports are atomic, independently verified and privately mounted',async t=>{
   const {source,home,get}=await setup(t)
+  const footsieKeys=localFeet.flatMap(item=>item.keys)
   const study='Addons/footsie2/',profile='Addons/footsie2-profile/'
   const folder=join(home,'samples',study)
   const key=study+'take01-loop.json',path='footsie2/take01-loop.json'

@@ -55,12 +55,12 @@ const sources=[
 // build does not use. Never ship all of node_modules or host-native addons.
 const entries=['companion/unpack.mjs','mcp/server.mjs','services/package-convert.mjs','services/character-body/index.mjs','services/character-head/archive.mjs',
   'services/character-tools/archive.mjs']
-const bundledSources=new Set([...entries,'services/anatomy-source.mjs','companion/ports.mjs','mcp/bridge.mjs','mcp/paired-editor.mjs','src/automation/protocol.js',
+const bundledSources=new Set([...entries,'services/anatomy-source.mjs','companion/ports.mjs','mcp/bridge.mjs','mcp/paired-editor.mjs','mcp/discovery.mjs','src/automation/protocol.js',
   'src/clothing/shader-settings.js','src/automation/garment-maps-protocol.js','src/automation/sewing-protocol.js',
   'src/automation/garment-fit-protocol.js','src/automation/garment-capture-protocol.js',
   'src/automation/garment-import-protocol.js','src/automation/garment-bake-protocol.js',
   'src/automation/wizard-protocol.js','src/automation/groom-protocol.js','src/automation/outfit-protocol.js',
-  'src/automation/hair-guidance.js','src/automation/design-protocol.js','src/hair-studio/design/schema.js',
+  'src/automation/tool-catalog.js','src/automation/hair-guidance.js','src/automation/design-protocol.js','src/hair-studio/design/schema.js',
   'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/platform/project-file.js',
   ...['dna','geometry','rig','archive'].map(name=>'services/character-body/'+name+'.mjs')])
 

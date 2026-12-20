@@ -1,3 +1,4 @@
+import {directLibrary} from '../platform/library-cache.js'
 import './panel.css'
 import {download} from '../app/download.js'
 import {skinValues,readSkinFile} from './file.js'
@@ -44,7 +45,7 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
   const textureChanged=()=>{
     libraryStatus.textContent=material.userData.skinLibraryStatus||''
     libraryStatus.hidden=!libraryStatus.textContent||library.value==='procedural'
-    openPackages.hidden=!packages||libraryStatus.hidden||!stage.figure.surface.library?.failed
+    openPackages.hidden=directLibrary||!packages||libraryStatus.hidden||!stage.figure.surface.library?.failed
     textureStatus.textContent=material.userData.bodyTextureStatus||''
     textureStatus.hidden=!textureStatus.textContent
   }

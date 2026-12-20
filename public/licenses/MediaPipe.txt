@@ -4,7 +4,7 @@ from @mediapipe/tasks-vision with the version in package-lock.json.
 MediaPipe source
 https://github.com/google-ai-edge/mediapipe
 
-Unmodified model bundles downloaded separately to the local package store
+Unmodified model bundles fetched separately for reference matching
 
 face.task
 https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task

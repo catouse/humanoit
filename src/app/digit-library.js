@@ -1,7 +1,8 @@
+import {directLibrary} from '../platform/library-cache.js'
 import {attr,button,div,h,icon,info,pressed,span,title,titleRow,toggle,tool} from './ui.js'
 import './digit-library.css'
 
-export function digitLibrary(ctx,part,{items,optional,capture,same,apply,thumbnail,list,save,rename,remove}){
+export function digitLibrary(ctx,part,{items,optional,current,capture,same,apply,thumbnail,list,save,rename,remove}){
   const side=ctx.side,feet=part==='foot',plural=feet?'feet':'hands',label=title(part)
   const target=side==='both'?'both '+plural:side+' '+part
   const poseKey=part+'PoseIncluded'
@@ -137,6 +138,28 @@ export function digitLibrary(ctx,part,{items,optional,capture,same,apply,thumbna
       grid.append(tile(entry,false))
       continue
     }
+    if(directLibrary){
+      const ready=current?.()
+      if(ready){grid.append(tile(ready,false));continue}
+      const pick=attr(h('button',cls('-pick'),
+        span(cls('-thumb')+' library-foot-icon',icon('Footprints',32)),
+        span(cls('-name'),entry.name)),{'aria-label':'Apply '+entry.name+' to '+target})
+      const card=div(cls('-card'),pick)
+      pick.onclick=async()=>{
+        const state=ctx.s
+        pick.disabled=true
+        try{
+          const item=await optional()
+          if(!card.isConnected||state!==ctx.s)return
+          card.replaceWith(tile(item,false))
+          if(!same(state,item.identity,side,pose()))ctx.edit(s=>apply(s,item.identity,side,pose()))
+          refresh()
+        }catch(error){ctx.error(error)}
+        finally{pick.disabled=false}
+      }
+      grid.append(card)
+      continue
+    }
     const note=info('Checking local files…')
     const retry=button('Retry',()=>load(),'RefreshCw','link')
     const status=div(cls('-card')+' digit-library-setup',span('',entry.name),note,retry)
@@ -149,7 +172,7 @@ export function digitLibrary(ctx,part,{items,optional,capture,same,apply,thumbna
         status.replaceWith(tile(item,false))
         refresh()
       }catch{
-        note.textContent='Local files required. See Settings → Integrations → Packages.'
+        note.textContent='Download both Footsie 2 packages in Settings → Integrations → Packages.'
         retry.hidden=false
       }
     }

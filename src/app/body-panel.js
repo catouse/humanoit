@@ -207,10 +207,11 @@ export function bodyParams(ctx){
     })
     if(!ctx.fixed)panel.append(shapeControls(ctx))
     panel.append(div('section-tools',count,clear,gear))
-    if(!ctx.fixed)panel.append(ctx.runtime.athletic?muscleControl(ctx):section(ctx,'Definition',[
-      info('Muscle definition needs the optional Athletic shape package.'),
-      button('Open Packages',()=>ctx.preferences('packages'),'Package','secondary fill')
-    ]))
+    if(!ctx.fixed)panel.append((ctx.runtime.root.definitionField||ctx.runtime.athletic)?muscleControl(ctx):section(ctx,'Definition',
+      import.meta.env?.HUMANOIT_PROFILE_ONLY?[info('Athletic muscle definition is unavailable in this browser build.')]:[
+        info('Muscle definition needs the optional Athletic shape package.'),
+        button('Open Packages',()=>ctx.preferences('packages'),'Package','secondary fill')
+      ]))
     if(bodyPreset(ctx.s.preset)?.fit==='petite'&&!ctx.file&&!ctx.s.detail.sections){
       const apply=button('Apply '+labelOf(ctx.s.preset)+' fit',()=>{
         ctx.gluteTab='shape'

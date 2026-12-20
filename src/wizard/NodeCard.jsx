@@ -3,9 +3,9 @@ import {createPortal} from 'react-dom'
 import {
   ArrowDown, Blend, Brush, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, Download, Eye,
   Clock, Copy, Images, Layers, LoaderCircle, LockKeyhole, Pause, PersonStanding, Play, RotateCcw,
-  ScanFace, Shirt, Upload, UserRoundCheck, X, ZoomIn
+  ScanFace, Shirt, UserRoundCheck, X, ZoomIn
 } from 'lucide-react'
-import {Composer,imageError} from './Composer.jsx'
+import {Composer} from './Composer.jsx'
 import {ApparelReview,DraftDecision,DraftExceptions} from './ApparelReview.jsx'
 import {isApparel,proofSlot} from './apparel.js'
 import {headStep} from './head.js'
@@ -95,35 +95,6 @@ function Viewer({items,initial,imageUrl,close,reviewImage,children}){
       </div>
       {url&&id===loaded&&id===reviewImage&&children}
     </dialog>,document.querySelector('.hw-root'))
-}
-
-function Template({id,disabled,act,notify,thumbnail,hasWork}){
-  const input=useRef(null)
-  const [over,setOver]=useState(false)
-  function choose(files){
-    if(disabled||!files.length)return
-    if(files.length!==1)return notify('Choose one template image.')
-    const error=imageError(files[0])
-    if(error)return notify(error)
-    if(hasWork&&!window.confirm('Replace the template and clear existing previews and dependent fits? Chat history stays.'))return
-    act({type:'template',files:[files[0]]}).catch(()=>{})
-  }
-  return <div className={'hw-template'+(over?' hw-over':'')+(hasWork&&id?' hw-compact':'')}
-    onDragOver={e=>{e.stopPropagation();e.preventDefault();if(!disabled)setOver(true)}}
-    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOver(false)}}
-    onDrop={e=>{e.stopPropagation();e.preventDefault();setOver(false);choose(e.dataTransfer.files)}}>
-    {id&&thumbnail(id,'Fitting template')}
-    <input hidden type="file" ref={input} accept="image/png,image/jpeg,image/webp" onChange={e=>{
-      choose(e.target.files)
-      e.target.value=''
-    }}/>
-    <button type="button" disabled={disabled} onClick={()=>input.current.click()}>
-      {!id&&<Upload size={18}/>}
-      <span><strong>Fitting template</strong>
-        {id?(hasWork?'':'Drop an image or click to replace'):'Drop a bald T-pose in fitted clothing'}</span>
-      {id?'Replace':'Browse'}
-    </button>
-  </div>
 }
 
 function PreviewSet({outputs,thumbnail,started}){
@@ -259,11 +230,13 @@ function Comparison({url,reviewing,portrait,previous,preview,draft,accepted,open
   </button>
 }
 
-function Assets({node,thumbnail,children}){
+function Assets({node,thumbnail,template,children}){
   const slots=Object.entries(node.outputs).filter(([key])=>key!=='template')
   return <>
+    {!slots.length&&template}
     <details className="hw-assets">
-      <summary><ChevronRight size={14}/><Images size={14}/>Template and views <span>{slots.length} / 10</span></summary>
+      <summary><ChevronRight size={14}/><Images size={14}/>{slots.length?'Template and views':'Reference views'} <span>{slots.length} / 10</span></summary>
+      {slots.length>0&&template}
       {children}
     </details>
     {slots.length>0&&<div className="hw-asset-strip">
@@ -318,7 +291,7 @@ export function NodeOverview({state,pieces,node,imageUrl,phase=node.status}){
   </div>
 }
 
-export function NodeCard({node,state,imageUrl,act,notify,busy,downloadScan,phase=nodePhase(state,node)}){
+export function NodeCard({node,state,imageUrl,act,busy,downloadScan,phase=nodePhase(state,node)}){
   const {id,status,title,outputs}=node
   const [Icon,description]=stages[id]||[Shirt,'Fit this piece on the dressed character.']
   const BadgeIcon=badges[phase]
@@ -361,12 +334,11 @@ export function NodeCard({node,state,imageUrl,act,notify,busy,downloadScan,phase
       {url?<img src={url} draggable="false" alt={label}/>:<Images size={16}/>}
     </button>
   }
-  const template=id==='previews'&&<Template id={outputs.template} disabled={busy||state.paused||status==='paused'}
-      act={act} notify={notify} thumbnail={thumbnail} hasWork={slots.length>0||status==='working'}/>
-  const views=id==='previews'&&<>
-    {template}
-    <PreviewSet outputs={outputs} thumbnail={thumbnail} started={state.started}/>
-  </>
+  const template=id==='previews'&&<div className="hw-template">
+    {thumbnail(outputs.template,'Fitting template')}
+    <span><strong>Fitting template</strong>Sent with the approved portrait for all six preview requests.</span>
+  </div>
+  const views=id==='previews'&&<PreviewSet outputs={outputs} thumbnail={thumbnail} started={state.started}/>
   const comparison=sheet&&<Comparison url={imageUrl(sheet)} reviewing={reviewingFit} portrait={id==='head'||id==='hair'}
     draft={draft} accepted={accepted} previous={!reviewingFit&&node.decision==='rejected'} preview={preview}
     open={()=>setViewer({items:[{id:sheet,label:title+(draft?' · Draft':accepted?' · Accepted draft':' · Approved views vs fitted result')}],initial:0})}/>
@@ -386,7 +358,7 @@ export function NodeCard({node,state,imageUrl,act,notify,busy,downloadScan,phase
         <summary><ChevronRight size={14}/>Fitting template</summary>
         {template}
       </details>
-    </React.Fragment>:id==='previews'?<Assets node={node} thumbnail={thumbnail}>{views}</Assets>:slots.length>0&&
+    </React.Fragment>:id==='previews'?<Assets node={node} thumbnail={thumbnail} template={template}>{views}</Assets>:slots.length>0&&
       <div className="hw-outputs">
         {slots.map(([slot,image])=>{
           const label=slot==='comparison'&&fitting?'Earlier capture':slot==='review-sheet'?'Previous comparison':slot.replaceAll('-',' ')
@@ -425,7 +397,7 @@ export function NodeCard({node,state,imageUrl,act,notify,busy,downloadScan,phase
         onSubmit={({text,files})=>act({type:'start',text,files})}/>
     </div>:<>
       <div className={'hw-card-main'+(state.started?' hw-chat-main':'')}>
-        {!state.started?(id==='previews'?<><p>{description}</p>{views}</>:
+        {!state.started?(id==='previews'?<><p>{description}</p>{template}{views}</>:
           <div className="hw-card-wait"><Icon size={32} strokeWidth={1.3}/><span>{description}</span></div>):
           <>
             <div className={'hw-node-info'+(reviewPreviews?' hw-review-info':sheet?' hw-fit-info':'')} key={sheet||'info'}>

@@ -18,11 +18,11 @@ export function createRelief(db){
       y[k]=px*weight;y[k+1]=py*weight;y[k+2]=pz*weight
     }
   }
-  let previous,passes,result
+  let previous,passes,result,choice,field
   return function apply(delta,settings){
     const variant=Math.round(+settings.hfVariant||0)-1
     const strength=clamp(+(settings.hfStrength??1),0,2)
-    if(!modes||!strength||variant<0||variant>=db.reliefCount)return delta
+    if((!db.reliefModel&&!modes)||!strength||variant<0||variant>=db.reliefCount)return delta
     const src=JOINTS*3
     const iterations=clamp(Math.round(+(settings.hfIterations??10)),0,30)
     if(previous!==delta||passes!==iterations){
@@ -49,13 +49,17 @@ export function createRelief(db){
         }
       }
     }
-    const off=variant*base.length
+    if(db.reliefModel&&choice!==variant){
+      field=db.reliefModel.evaluate(variant)
+      choice=variant
+    }
+    const off=variant*ids.length*3
     const out=delta.slice()
     for(let j=0;j<ids.length;j++){
       const v=ids[j],w=strength*(factors?factors[v]:1)
       for(let axis=0;axis<3;axis++){
         const k=3*v+axis,t=3*j+axis,i=src+k
-        const detail=base[t]+unit[t]*(modes[off+t]-128)
+        const detail=field?field[t]:base[t]+unit[t]*(modes[off+t]-128)
         out[i]+=w*((x[k]-db.mean[i]-delta[i])*mask[j]+detail)
       }
     }

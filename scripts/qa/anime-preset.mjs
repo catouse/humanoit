@@ -27,6 +27,13 @@ try{
   await page.goto(url.href,{waitUntil:'domcontentloaded'})
   await ready()
   await check('anime','anime',true)
+  if(process.argv.includes('--isolated')){
+    assert.deepEqual(await page.evaluate(()=>{
+      const {cut,libraryId,renderMode}=humanoit.s.look.groom
+      return [cut,libraryId,renderMode]
+    }),['custom','library:shadow-blonde','strands'])
+    console.log('Verified the Shadow Blonde groom')
+  }
   const start=await outfit()
   assert.deepEqual(await page.evaluate(()=>{
     const {s}=humanoit

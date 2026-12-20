@@ -1,6 +1,7 @@
 **
 !deploy/web.mjs
 !deploy/coffee.mjs
+!deploy/donate.mjs
 !deploy/usage.mjs
 !deploy/usage-page.mjs
 !output/web/**

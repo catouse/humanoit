@@ -318,6 +318,11 @@
     "bytes": 513333,
     "sha256": "f234255fad663dfaf0feb3d779176f6e2faea3f9c151dd9fa520149a7d6fe464"
   },
+  "Addons/footsie2/binding.json": {
+    "group": "footsie2",
+    "bytes": 514127,
+    "sha256": "e2587c0bd0cc290dcb3f9b1f85112f6f74bda2088d2336e0aa2ba1d81f7cc7bb"
+  },
   "Addons/footsie2/anatomy.json": {
     "group": "footsie2",
     "bytes": 13862,

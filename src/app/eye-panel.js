@@ -4,6 +4,7 @@ import {irisPreview} from '../portrait/iris-fibres.js'
 import {eyeFields,eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset,opticalKeys} from '../portrait/eye-settings.js'
 import {headPanel} from './face-panel.js'
 import {gazePad,setGaze} from './gaze.js'
+import {worldTarget} from './gaze-target.js'
 import {Color} from 'three'
 import {div,h,span,button,tool,toggle,select,choose,row,info,component,slider,section,pressed,fmt,attr,clamp,download,readFile,slug} from './ui.js'
 import {eyePresets,eyeLimits,eyePatterns,eyeMatches,checkedPair,creatorEyesOn,
@@ -50,11 +51,15 @@ export function eyePanel(ctx){
   const frame=tool('Focus','Frame selected eyes',()=>ctx.focus('eyes'))
   const face=tool('ScanFace','Frame the face',()=>ctx.focus('head'))
   if(ctx.sub==='Motion'){
-    const target=gazePad(()=>ctx.s.head.expression,(x,y,p)=>ctx.edit(s=>setGaze(s.head,x,y),p))
+    const release=()=>{ctx.gazeGoal=null}
+    const target=gazePad(()=>ctx.s.head.expression,(x,y,p)=>ctx.edit(s=>{
+      release()
+      setGaze(s.head,x,y)
+    },p))
     ctx.watch(target.refresh)
     const pose=ctx.body.head.expressions.filter(c=>c.group==='Eyes'&&(!illustrated||illustratedMotion.has(c.id)))
-      .map(c=>component(ctx,c,s=>s.head.expression))
-    panel.append(div('pad stack',ctx.eyes.control,target.root),section(ctx,'Eye pose',pose,true))
+      .map(c=>component(ctx,c,s=>s.head.expression,{onSet:['lookX','lookY'].includes(c.id)?release:null}))
+    panel.append(div('pad stack',ctx.eyes.control,target.root),worldTarget(ctx),section(ctx,'Eye pose',pose,true))
     return panel
   }
   if(ctx.sub!=='Presets')panel.append(div('eye-toolbar',switches,face,frame))

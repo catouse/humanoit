@@ -101,6 +101,8 @@ async function useOlderBrowserRecord(){
 }
 try{
   await page.goto(origin)
+  await click('New Project')
+  await page.waitForFunction(()=>document.documentElement.dataset.ready==='true',null,{timeout:60000})
   await click('Open wizard')
   await page.locator('.hw-pair').click({timeout:60000})
   for(const name of fields)await toggle(name)
@@ -135,7 +137,19 @@ try{
   page.once('dialog',dialog=>dialog.accept())
   await toggle(fields[2])
   await check([true,true,true])
+  await toggle(fields[0])
+  await check([false,false,false])
   await closeSettings()
+  await click('Copy LLM instructions')
+  await page.waitForFunction(()=>!!window.copied)
+  assert.ok(await page.evaluate(profile=>{
+    const [wizard,mcp]=window.copied.split('\n\nMCP instructions\n')
+    window.copied=''
+    return wizard.includes('humanoit_wizard_poll')&&mcp?.includes(profile)&&!mcp.includes('with code ')
+  },args[2]))
+  status=await inspect()
+  assert.ok(status.files&&status.capture&&status.access==='control')
+  console.log('Wizard copy restored all three live permissions without replacing the paired assistant.')
   await client.close()
   await page.getByText('Reconnecting…',{exact:true}).waitFor({timeout:10000})
   await click('Copy LLM instructions')

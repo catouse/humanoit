@@ -73,7 +73,7 @@ export async function dispatchWizard(command,ctx,name,args,options){
   if(slot==='fit-preview'){
     if(!isFittingBranch(nodeId)||!capture||args.chunk)
       throw new CommandError('Use fit-preview with capture:{} on Body, Head, Hair, Clothing or an apparel item.')
-    return command('humanoit_wizard_update',{wizardId,revision,event:{type:'fitPreview',nodeId}},signal)
+    return command('humanoit_wizard_update',{wizardId,revision,event:{type:'fitPreview',nodeId,...(args.headFrame&&{headFrame:args.headFrame})}},signal)
   }
   const legacyTriptych=slot==='comparison'&&nodeId==='head'&&capture?.angle==='triptych'&&capture.focus==='head'
   if(slot==='comparison'&&isFittingBranch(nodeId)&&!legacyTriptych)

@@ -12,7 +12,21 @@ function label(ctx,text,x,y,size,color){
   ctx.fillText(text,x,y)
 }
 
-function pair(ctx,index,reference,result,portrait){
+// Coordinates are fractions of the *individual source frame*. Use the
+// union of extents to keep both frames intact. Never rotate or warp a face.
+export function registeredFrames(images,marks,width,height){
+  const bounds=images.map(({width:w,height:h},i)=>{
+    const [x,crown,chin]=marks[i],span=chin-crown
+    if(!(span>=.2&&x>=0&&x<=1&&crown>=0&&chin<=1))throw Error('Check crown and chin marks.')
+    return {left:x*w/h/span,right:(1-x)*w/h/span,top:crown/span,bottom:(1-crown)/span}
+  })
+  const max=k=>Math.max(...bounds.map(b=>b[k]))
+  const scale=Math.min(width/(max('left')+max('right')),height/(max('top')+max('bottom')))
+  const x=(width+scale*(max('left')-max('right')))/2,y=(height+scale*(max('top')-max('bottom')))/2
+  return bounds.map(b=>[x-b.left*scale,y-b.top*scale,(b.left+b.right)*scale,(b.top+b.bottom)*scale])
+}
+
+function pair(ctx,index,reference,result,portrait,marks){
   const width=portrait?2400:1600,height=portrait?1200:1600
   const x=portrait?0:index*width,y=portrait?index*height:0
   const outer=portrait?40:32,gap=16
@@ -22,6 +36,7 @@ function pair(ctx,index,reference,result,portrait){
   const angle=index?'LEFT PROFILE':'FRONT'
   label(ctx,angle,x+width/2,y+top/2,portrait?54:68,'#e6e9ed')
   const mid=y+top+available/2
+  const aligned=marks&&registeredFrames([reference,result],marks,panel,available)
   // Match the height of both frames where possible, even if the reference
   // and viewport have slightly different aspect ratios.
   const ratio=Math.max(reference.width/reference.height,result.width/result.height)
@@ -32,7 +47,10 @@ function pair(ctx,index,reference,result,portrait){
     const center=left+panel/2
     ctx.fillStyle='#34373b'
     ctx.fillRect(left,y+top,panel,available)
-    ctx.drawImage(image,center-w/2,mid-h/2,w,h)
+    if(aligned){
+      const [dx,dy,rw,rh]=aligned[i]
+      ctx.drawImage(image,left+dx,y+top+dy,rw,rh)
+    }else ctx.drawImage(image,center-w/2,mid-h/2,w,h)
     label(ctx,i?'Fitted result':'Approved view',center,y+height-bottom/2,portrait?56:68,i?'#a7e0cb':'#eff1f3')
   }
 }
@@ -43,7 +61,7 @@ async function encode(canvas,type,quality){
   return blob
 }
 
-export async function comparisonSheet({nodeId,reference,result,signal}){
+export async function comparisonSheet({nodeId,reference,result,signal,headFrame}){
   signal?.throwIfAborted()
   if(!['body','head','hair','clothing'].includes(nodeId))throw Error('Choose a fitting branch to compare.')
   const portrait=nodeId==='head'||nodeId==='hair'
@@ -67,7 +85,7 @@ export async function comparisonSheet({nodeId,reference,result,signal}){
         frames.push(await createImageBitmap(file))
         signal?.throwIfAborted()
       }
-      pair(ctx,index,...frames,portrait)
+      pair(ctx,index,...frames,portrait,nodeId==='head'&&headFrame?.[angle])
     }finally{
       for(const frame of frames)frame.close()
     }

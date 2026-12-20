@@ -101,7 +101,9 @@ export async function createFigure(body) {
     if(!split){
       split=new T.BufferGeometry()
       split.setIndex(new T.BufferAttribute(body.indices,1))
-      split.setAttribute('uv',new T.BufferAttribute(Float32Array.from(body.uv,(v,i)=>i%2?v:v*.5),2))
+      const uv=body.tileUV?body.uv:Float32Array.from(body.uv,(v,i)=>i%2?v:v*.5)
+      split.setAttribute('uv',new T.BufferAttribute(uv,2))
+      if(body.tileUV)split.setAttribute('tileUV',new T.BufferAttribute(body.tileUV,2))
       split.userData.toWelded=indices
     }
     for(const [key,attr] of Object.entries(geometry.attributes)){
@@ -116,6 +118,7 @@ export async function createFigure(body) {
         const s=indices[j]*stride
         for(let c=0;c<stride;c++)dst.array[k++]=attr.array[s+c]
       }
+      if(key==='optics'&&body.lining)for(let i=0;i<indices.length;i++)dst.setZ(i,body.lining[i])
       dst.sourceVersion=attr.version;dst.source=attr.array;dst.needsUpdate=true
     }
     split.boundingSphere=geometry.boundingSphere

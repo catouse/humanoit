@@ -53,3 +53,11 @@ test('The private pack is loopback only and unrelated requests pass through',asy
     '/api/humanoit/body-sources','/BodySources/Athletic.body','/api/humanoit/body-detail/9'])
     assert.equal(await request(url),null)
 })
+
+test('Missing private files finish HEAD requests with a bodyless 404',async()=>{
+  const req={method:'HEAD',url:'/epic/form-v1.bin',headers:{host:'127.0.0.1'},socket:{remoteAddress:'127.0.0.1'}}
+  const profile={profileOnly:true,addons:new Map()}
+  let status
+  const res={setHeader(){},writeHead(code){status=code},end(body){assert.equal(body,undefined);return status}}
+  assert.equal(await epicRequest(req,res,()=>assert.fail('Unexpected fallback'),profile),404)
+})

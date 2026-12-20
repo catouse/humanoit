@@ -1,8 +1,13 @@
+import {direct,readComponent} from '../character/direct.js'
 import {readRuntime} from '../epic/package-reader.js'
 export const HEAD=24049,JOINTS=870,TEETH=4246,EYE=770,LASH=2144
 export const LEFT=HEAD+TEETH,RIGHT=LEFT+EYE,LIDS=RIGHT+EYE
 export async function readHead({bytes,onProgress=()=>{},signal}={}){
   onProgress(0)
+  const db=direct?await readComponent('face',signal):await readArchive(bytes,onProgress,signal)
+  return configure(db)
+}
+async function readArchive(bytes,onProgress,signal){
   const raw=bytes?new Uint8Array(bytes.buffer??bytes,bytes.byteOffset??0,bytes.byteLength):
     await readRuntime('head/model-v1.bin',{signal,onProgress:p=>onProgress(.74*p)})
   onProgress(.75)
@@ -19,6 +24,9 @@ export async function readHead({bytes,onProgress=()=>{},signal}={}){
   for(const [key,[type,pos,count]] of Object.entries(db.tables)){
     db[key]=new types[type](buf,offset+pos,count)
   }
+  return db
+}
+function configure(db){
   if(db.native.length!==(LIDS+LASH)*3||db.mirror.length!==HEAD)throw Error('Incompatible template dimensions')
   db.strongest=new Uint8Array(HEAD)
   const best=new Float32Array(HEAD)

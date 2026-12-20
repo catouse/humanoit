@@ -11,6 +11,8 @@ import {stateFor} from './runtime.js'
 import {sharedKey,draftKey,parseFace,applyFace,faceDocument,faceJSON} from '../precision/document.js'
 
 import {presetChoices} from './preset-parts.js'
+const profileOnly=import.meta.env?.HUMANOIT_PROFILE_ONLY
+import {hasConversion} from '../character/compatibility.js'
 let popup
 export function dismiss(){
   if(popup){popup.remove();popup=null}
@@ -84,7 +86,17 @@ export function bindDialogs(ctx){
     }
     if(/\.glb$/i.test(file.name)&&file.size>128e6&&ctx.s.engine==='epic')return ctx.customMesh(file)
     if(file.size>256e6)return ctx.notify('Choose a file under 256 MB',true)
-    if(/\.obj$/i.test(file.name))return ctx.conformMesh(file)
+    if(/\.obj$/i.test(file.name)){
+      if(!profileOnly)return ctx.conformMesh(file)
+      if(hasConversion('layout-combined')&&file.size<=128e6){
+        const [{readGeometry},{inferSlot}]=await Promise.all([import('../conform/geometry.js'),import('../conform/apply.js')])
+        let slot
+        try{slot=await inferSlot(await readGeometry(file),file.name)}catch{/* Freeform mesh. */}
+        if(ctx.loading||state!==ctx.s)return
+        if(slot)return ctx.conformMesh(file)
+      }
+      return ctx.customMesh(file)
+    }
     if(/\.glb$/i.test(file.name))return ctx.chooseGarment(file)
     return ctx.importDocument(file)
   }
@@ -93,6 +105,10 @@ export function bindDialogs(ctx){
     return customDialog(ctx,modal,file,example)
   }
   ctx.conformMesh=async file=>{
+    if(profileOnly){
+      const {inventory}=await import('../character/compatibility.js')
+      if(!(await inventory())['layout-combined'])return ctx.notify('Set up template migration in Settings → Packages.')
+    }
     const {conformDialog}=await import('./conform-dialog.js')
     return conformDialog(ctx,modal,file)
   }
@@ -210,13 +226,17 @@ export function bindDialogs(ctx){
     if(ctx.s.engine==='epic'){
       main.append(titleRow('Creator state'))
       save('Body state','Pins, shape and joint offsets · .body','Ruler',send('bodyState'))
-      save('Face state','Regions, sculpt detail and landmarks · .face','ScanFace',send('faceState'))
+      save('Face state',profileOnly&&!hasConversion('normals')?'Editable face settings and sculpt detail · .face.json':'Regions, sculpt detail and landmarks · .face','ScanFace',send('faceState'))
       main.append(info('Use Import to apply either file to the current character. The other part stays in place.'))
       main.append(titleRow('Assembly'))
-      save('Template meshes','Six neutral OBJ parts with original faces and UVs','Scan',send('templates'))
-      save('Local assembly',assemblyIncludesProject(ctx.s)?
-        'GLB, body and face states, measurements and editable shape':
-        'GLB, body and face states and measurements. Save the project separately to keep imported sources.',
+      if(profileOnly&&!hasConversion('layout-combined')){
+        const templates=action('Template meshes','Legacy template export is unavailable here. Use Surface model for a posed OBJ.','Scan',null)
+        templates.disabled=true
+        main.append(templates)
+      }else save('Template meshes','Six neutral OBJ parts with original faces and UVs','Scan',send('templates'))
+      const included=profileOnly&&!hasConversion('normals')?'GLB, body state, editable face JSON and measurements':'GLB, body and face states and measurements'
+      save('Local assembly',included+(assemblyIncludesProject(ctx.s)?
+        '. Includes the editable project.':'. Save the project separately to keep imported sources.'),
         'Archive',send('assembly'))
     }
     if(ctx.s.engine==='epic'){

@@ -4,18 +4,15 @@ import {MeshBVH,CENTER} from 'three-mesh-bvh'
 // Bind near-surface samples to skin in the fitted material chart. Never
 // switch witnesses across a toe gap as the toes bend or touch. Distances
 // are a cover estimate along the local normal, not an intersection test.
-export function coverSamples(fit,map,sign){
+export function coverSearch(fit,map){
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new BufferAttribute(fit.position,3))
   geometry.setIndex(new BufferAttribute(fit.tri,1))
   const tree=new MeshBVH(geometry,{strategy:CENTER,indirect:true})
-  const q=new Vector3(),n=new Vector3(),delta=new Vector3()
+  const q=new Vector3(),n=new Vector3()
   const skin=new Triangle(),hit={point:new Vector3()}
-  function collect({pts,kind},binding){
+  function collect(pts,rigid,min,binding){
     const samples=[]
-    let min=Infinity
-    for(const d of binding.gap)min=Math.min(min,d)
-    const rigid=kind==='bone'
     for(let k=0;k<pts.length;k+=3){
       if(!rigid&&binding.gap[k/3]>min+1.5)continue
       q.fromArray(pts,k)
@@ -27,6 +24,31 @@ export function coverSamples(fit,map,sign){
       // Ignore the open cut at the very top of the calf.
       if(Math.abs(q.sub(hit.point).dot(skin.getNormal(n)))<near.distance*.65)continue
       samples.push({k,a:3*map[a],b:3*map[b],c:3*map[c]})
+    }
+    return samples
+  }
+  return {collect,dispose:()=>geometry.dispose()}
+}
+
+// The public binding identifies faces on the user's installed character.
+// Only the original local study needs a mesh search at runtime.
+export function coverSamples(fit,map,sign,body){
+  const cover=fit[sign>0?'left':'right'].cover
+  const search=cover?null:coverSearch(fit,map)
+  const q=new Vector3(),n=new Vector3(),delta=new Vector3()
+  const skin=new Triangle(),hit={point:new Vector3()}
+  function collect({id,pts,kind},binding){
+    let min=Infinity
+    for(const d of binding.gap)min=Math.min(min,d)
+    const rigid=kind==='bone'
+    const samples=search?search.collect(pts,rigid,min,binding):[]
+    if(cover){
+      const list=cover[id],tri=body.triangles
+      for(let i=0;i<list.length;i+=2){
+        const k=list[i],a=list[i+1],start=a-a%3
+        const b=start+(a+3+sign)%3,c=start+(a+3-sign)%3
+        samples.push({k,a:3*tri[a],b:3*tri[b],c:3*tri[c]})
+      }
     }
     function measure(part,current){
       const out=part.positions
@@ -71,5 +93,5 @@ export function coverSamples(fit,map,sign){
     const correction=new Vector3()
     return measure
   }
-  return {collect,dispose:()=>geometry.dispose()}
+  return {collect,dispose:()=>search?.dispose()}
 }

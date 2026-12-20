@@ -1,5 +1,5 @@
 // A template operation commits exactly once. Read, validate, fit and
-// round-trip each DNA first. A bad part cannot replace an open character.
+// round-trip each attachment first. A bad part cannot replace an open character.
 import {calculate,faceSettings} from '../app/models.js'
 import {digitControls} from '../extremities/index.js'
 import {templatePackage,layout,slots} from './topology.js'
@@ -87,16 +87,20 @@ export async function buildConform(ctx,parts,options={},progress=()=>{}){
     progress(input.head?'Fitting 22 facial regions…':'Aligning face parts…')
     const fit=body?.face??parts.head?.customFace??await conformFace(b,now.s.head,input,options)
     report.face=fit.diagnostics;report.alignment=fit.transforms
-    progress('Checking face DNA…')
+    progress('Checking fitted face…')
     face=await bakeFace(b,fit,s.name+' · Face')
     s.head={...faceSettings(),...face.head,expression:s.head.expression,rawExpression:s.head.rawExpression}
-    s.attachments.face=await saveAsset(face.bytes,face.name+'.dna')
+    s.attachments.face=face.format
+      ?await saveAsset(face.bytes,face.name+'.hfit',{format:face.format})
+      :await saveAsset(face.bytes,face.name+'.dna')
   }
   if(body){
-    progress('Checking body DNA…')
+    progress('Checking fitted body…')
     const head=parts.combined&&!parts.head?{...s.head,expression:{},rawExpression:{}}:now.s.head
     const result=await bakeBody(b,body,s.name,now,{...options,head})
-    const meta=await saveAsset(result.bytes,s.name+' · Body.dna')
+    const meta=result.format
+      ?await saveAsset(result.bytes,s.name+' · Body.body',{format:result.format})
+      :await saveAsset(result.bytes,s.name+' · Body.dna')
     applyBodyState(s,result.state,meta)
     if(bodyPart.customFit)s.bodyDelta=options.bodyDelta??1
     report.scale=body.scale

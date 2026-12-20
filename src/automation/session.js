@@ -47,7 +47,7 @@ export function editorSession(ctx){
       }
       active.scans.abort()
       active.scans=new AbortController()
-      if(scope==='control'||scope===active.job?.grant||scope==='capture'&&active.job?.name==='humanoit_head_overview')
+      if(scope==='control'||scope===active.job?.grant||scope==='capture'&&['humanoit_head_overview','humanoit_verify_head','humanoit_fit_head'].includes(active.job?.name))
         active.job?.abort.abort()
       if(scope!=='capture')clearPendingFit(ctx)
     }
@@ -216,6 +216,20 @@ export function editorSession(ctx){
           clearTimeout(session.handshake)
           clearTimeout(session.expiry)
           connected()
+          return
+        }
+        // Discovery is read-only and independent of a long-running tool or
+        // a pending reconnect inspection. Older bridges never request it.
+        if(packet.name==='humanoit_editor_catalog'){
+          const {id}=requestEnvelope.parse(packet)
+          try{
+            const {liveCatalog}=await import('./live-catalog.js')
+            const response=JSON.stringify({id,result:liveCatalog()})
+            if(new TextEncoder().encode(response).length>maxOutput)throw Error()
+            if(current()&&session.paired)socket.send(response)
+          }catch{
+            if(current()&&session.paired)socket.send(JSON.stringify({id,error:'Editor catalog unavailable.'}))
+          }
           return
         }
         const command=request.safeParse(packet)

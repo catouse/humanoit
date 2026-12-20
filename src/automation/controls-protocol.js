@@ -66,7 +66,7 @@ export const commands={
     }),outputSchema:preview
   },
   humanoit_list_controls:{
-    description:'Search sliders and color channels by ID, label or group. Query iris for the active eye material on each side, baseColor for skin, lipColor or browColor for face pigments. Returns values, ranges and units. For exact reads pass ids. Requires control.',
+    description:'Search sliders and color channels by ID, label or group. Query posture for local neck and head pitch. Query iris for the active eye material on each side, baseColor for skin, lipColor or browColor for face pigments. Returns values, ranges and units. For exact reads pass ids. Requires control.',
     inputSchema:z.strictObject({
       query:z.string().max(100).optional(),ids:z.array(id).min(1).max(128).optional(),
       offset:int.default(0),limit:int.min(1).max(128).default(50)

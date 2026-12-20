@@ -110,8 +110,8 @@ export function previewBake(ctx,swap,failed,live=liveRoutine){
   function request(template,{immediate=false,rebuild=false,direction=1,bodyOnly=false,fullTake=false,take,automatic=false}={}){
     const timeline=template==='Sitting'||!!take
     caption=take?.label??template
-    const {keys,override,ring,probe}=take?ctx.dynamics.tools():{}
-    const controls=take?{keys,override,ring,probe}:undefined
+    const {keys,override,ring,probe,supportPlane}=take?ctx.dynamics.tools():{}
+    const controls=take?{keys,override,ring,probe,supportPlane}:undefined
     const settings=take?ctx.dynamics.settings():undefined
     const keyForView=()=>inputs(ctx,template)+(timeline?JSON.stringify([settings,controls,take?.id,take?.clip.revision,take?.body,take?.face,take?.clip.planted,ctx.dynamics.enabled,bodyOnly,fullTake,identity()]):'')
     const key=keyForView()

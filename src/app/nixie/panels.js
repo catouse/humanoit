@@ -1,3 +1,5 @@
+import {sourceText} from '../i18n/editor-locale.js'
+import {translate} from '../i18n/engine.js'
 import {attr,clamp,div,icon,h} from '../ui.js'
 import {pref,setPref} from '../preferences.js'
 
@@ -56,9 +58,10 @@ export function filterFields(ctx,fields,keep){
     ctx.fieldQuery=input.value
     const query=input.value.trim().toLowerCase()
     for(const row of rows){
-      const name=row.querySelector('label,.line-label,.metric-name')?.textContent||row.textContent
-      const title=row.closest('details')?.querySelector('summary')?.textContent||''
-      row.hidden=!(title+' '+(row.dataset.search||name)).toLowerCase().includes(query)
+      const label=row.querySelector('label,.line-label,.metric-name')||row
+      const section=row.closest('details')?.querySelector('.section-title,summary')
+      const terms=[sourceText(label),section?sourceText(section):'',row.dataset.search||'']
+      row.hidden=!!query&&![...terms,...terms.map(translate)].join(' ').toLowerCase().includes(query)
     }
     for(const g of groups){
       const children=rows.filter(row=>g.contains(row))

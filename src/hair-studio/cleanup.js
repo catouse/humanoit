@@ -55,7 +55,8 @@ export async function cleanBust(file,key,signal,generated=false,radius){
     const threshold=attr(h('input'),{type:'range',min:3,max:75,value:defaultThreshold*100,'aria-label':'Color threshold'})
     const message=info('')
     const accept=button('Fit cleaned hair',()=>dialog.close('fit'),'Scan','primary fill')
-    const modes=['Raw','Mask','Hair'].map(label=>button(label,()=>{mode=label;refresh()},'','secondary'))
+    const labels=['Raw','Mask','Hair']
+    const modes=labels.map(label=>button(label,()=>{mode=label;refresh()},'','secondary'))
     function refresh(){
       result=isolateHair(samples,key,+threshold.value/100)
       if(!oriented&&!result.error){
@@ -70,7 +71,7 @@ export async function cleanBust(file,key,signal,generated=false,radius){
         }
         oriented=true
       }
-      modes.forEach(btn=>btn.setAttribute('aria-pressed',btn.textContent===mode))
+      modes.forEach((btn,i)=>btn.setAttribute('aria-pressed',labels[i]===mode))
       mesh.geometry.dispose()
       const geo=mesh.geometry=new T.BufferGeometry()
       root.visible=mode==='Raw'

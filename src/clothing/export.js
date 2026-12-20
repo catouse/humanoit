@@ -41,6 +41,8 @@ export function refineExportSurface(g,patch){
   const count=weld.length
   const uv=new Float32Array(count*2),positions=new Float32Array(count*3),normals=new Float32Array(count*3)
   uv.set(g.attributes.uv.array)
+  const native=g.attributes.uv1&&new Float32Array(count*2)
+  if(native)native.set(g.attributes.uv1.array)
   const rig=g.attributes.skinWeight&&skin(count)
   if(rig)for(const [key,a] of Object.entries(rig))a.array.set(g.attributes[key].array)
   for(let i=0;i<count;i++){
@@ -52,12 +54,14 @@ export function refineExportSurface(g,patch){
     const k=2*(i-base),a=parents[k],b=parents[k+1]
     uv[2*i]=(uv[2*a]+uv[2*b])*.5
     uv[2*i+1]=(uv[2*a+1]+uv[2*b+1])*.5
+    if(native)for(let j=0;j<2;j++)native[2*i+j]=.5*(native[2*a+j]+native[2*b+j])
     if(rig)blend(rig,rig,i,[a,b],[.5,.5])
   }
   g.setIndex(new T.BufferAttribute(index.slice(),1))
   g.setAttribute('position',new T.BufferAttribute(positions,3))
   g.setAttribute('normal',new T.BufferAttribute(normals,3))
   g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  if(native)g.setAttribute('uv1',new T.BufferAttribute(native,2))
   if(rig)for(const [key,a] of Object.entries(rig))g.setAttribute(key,a)
 }
 

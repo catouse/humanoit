@@ -58,7 +58,7 @@ function fitVariants(db,delta,{teeth={},lashes:style='default'},imported){
     const correction=imported.lashCorrection
     for(let i=0;i<correction.length;i++)native[i+LIDS*3]+=correction[i]
   }
-  addMode(native,LIDS*3,db.lashModes,db.lashModesScale,lash-1,1)
+  if(lash>0)addMode(native,LIDS*3,db.lashModes,db.lashModesScale,lash-1,1)
   return native
 }
 
@@ -326,7 +326,7 @@ export async function loadHead(data,options={}){
     registerPreset(db,id,identity(settings),delta,listing.markers(settings).map(m=>m.vertex))
   }
   options.onProgress?.(1)
-  return {controls,presets,nativePresets,expressions,expressionPresets,teethControls,lashes,rawControls:db.raw,reliefCount:db.reliefCount??0,
+  return {controls,presets,nativePresets,expressions,expressionPresets,teethControls,lashes,rawControls:db.raw,mappedExpressions:db.mappedExpressions,reliefCount:db.reliefCount??0,
     precisionOffset:precision.offset,facePreview,
     ...listing,stroke,enableCreator,enablePicking,get picker(){return picker},transformInfo,editRegion,get direct(){return !!db.dmt},mirrorVertex:id=>db.mirror[id],canDetail:id=>id>=0&&id<HEAD&&db.mask[id]>=.9,apply,couple,previewPose,previewState,motionTables,neutral,binding,archiveFace,openFaceState,hasIdentity,registerNeutral,measure:measurements(db)}
 }

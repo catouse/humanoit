@@ -53,6 +53,16 @@ export async function bakeBody(b,fit,name,current,options={}){
     restRotations:keepJoints?current.restRotations:(fit.rotations??rest.restRotations)}
   const variant=keepMesh?'combined':fit.variant
   if(keepMesh)state.head=structuredClone(options.head||faceSettings())
+  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
+    const {encodeBody}=await import('../state/body.js')
+    const {writeBodyState}=await import('../state/binary.js')
+    const bytes=writeBodyState(encodeBody(b,{...frame,raw:fit.raw},{scale:fit.scale}))
+    const format='creator-body'
+    const file=await readIdentity(b,'body',bytes,{format,name})
+    state.prior=Array.from(file.prior)
+    state.sourceRaw=Array.from(file.raw)
+    return {state,bytes,name,file,format}
+  }
   const bytes=await writeDNA(b,variant,frame,state)
   const file=await readIdentity(b,'body',bytes)
   if(!file.state)throw Error('The fitted control vector could not be saved. Check the pose or surface scale.')

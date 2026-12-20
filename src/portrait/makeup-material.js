@@ -1,17 +1,12 @@
 import * as T from 'three'
-import {maskName,maskList,makeupGroups,makeupTypes,makeupFor,hasMakeup,shiftFoundation} from './makeup.js'
-import {skinMask} from './paint-skin.js'
-import {eyeMask} from './paint-eyes.js'
-import {lipMask} from './paint-lips.js'
+import {maskName,maskList,makeupGroups,makeupFor,hasMakeup,shiftFoundation} from './makeup.js'
+import {nativeMask,nativeTiles} from '../character/direct.js'
+import {authoredMask} from './mask-source.js'
 
 // Share only the immutable pixels. Each portrait creates and disposes its
 // own GPU textures so closing a preview cannot invalidate the editor.
 const pending=new Map(),loaded=new Map()
-function generate(id){
-  if(makeupTypes.Eyes.includes(id))return eyeMask(id)
-  if(makeupTypes.Lips.includes(id))return lipMask(id)
-  return skinMask(id)
-}
+const generate=nativeTiles?nativeMask:authoredMask
 function prepareMask(id){
   if(loaded.has(id))return
   if(!pending.has(id)){
@@ -87,9 +82,9 @@ struct MakeupSample {float metal;float coverage;float specular;float fuzz;};
 MakeupSample applyMakeup(inout vec3 base,inout float rough,float cavity){
   MakeupSample s=MakeupSample(0.,0.,.5,1.);
   if(!makeupOn)return s;
-  vec2 st=vec2(vTileUV.x*2.,1.-vTileUV.y);
-  vec4 m=paintFlags*paintOpacity*(1.-step(.5,vTileUV.x));
-  vec2 foundation=texture2D(paintFoundationMask,st).rg*vec2(m.x,paintExtra.x*paintFlags.x*(1.-step(.5,vTileUV.x)));
+  vec2 st=vec2(vNativeUV.x*2.,1.-vNativeUV.y);
+  vec4 m=paintFlags*paintOpacity*(1.-step(.5,vNativeUV.x));
+  vec2 foundation=texture2D(paintFoundationMask,st).rg*vec2(m.x,paintExtra.x*paintFlags.x*(1.-step(.5,vNativeUV.x)));
   float cheek=texture2D(paintBlushMask,st).r*m.z;
   vec2 eyes=texture2D(paintEyesMask,st).rg;
   eyes=pow(eyes,vec2(exp2((paintShape.x-.5)*2.6)))*m.y;

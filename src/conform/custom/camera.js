@@ -1,5 +1,4 @@
-import {customFaceCurves} from './curves.js'
-import {customFaceLandmarks} from './presets.js'
+import {customFaceCurves,customFaceLandmarks} from './presets.js'
 
 const curveNames=new Map(customFaceCurves.map(x=>[x.name,x]))
 const byName=new Map(customFaceLandmarks.map(x=>[x.name,x.index]))

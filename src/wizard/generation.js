@@ -1,3 +1,4 @@
+import {fittingTemplateId} from './model.js'
 import {localFetch} from '../platform/companion.js'
 
 // The duplicate profile on a back sheet is a scale guide. Only a front job
@@ -29,31 +30,30 @@ export function generationPlan({state,nodeId,job,prompt='',imageIds}){
     if(brief?.text)lines.push('Original brief: '+brief.text)
   }else{
     if(ideation.status!=='approved'||!ideation.outputs.master)throw Error('Approve the master before generating views.')
-    refs.push(ideation.outputs.master)
+    if(previews.outputs.template!==fittingTemplateId)throw Error('The built-in fitting template is missing. Reload the editor.')
+    if(ideation.outputs.master===fittingTemplateId)throw Error('Use a separate approved character portrait.')
+    refs.push(ideation.outputs.master,fittingTemplateId)
     const [kind,view]=job.split('-'),back=view==='back'
     lines.push(
-      'Image 1 is the approved character. Create exactly two orthographic views side by side, each centered in its own equal half of one landscape image. Leave clear space on both sides of the midpoint.',
+      'Image 1 is the approved character. Match its identity, build, fitness, complexion and style exactly. Image 2 is the fitting template. Ignore its identity, proportions, grid and labels.',
+      'Use image 2 for orthographic alignment and profile direction. Create exactly two orthographic views side by side, each centered in its own equal half of one landscape image. Leave clear space on both sides of the midpoint.',
       'Left half: '+(back?'directly from behind.':'straight front view.')+' Right half: strict 90 degree profile facing LEFT toward the center of the sheet, nose pointing to screen left. No three-quarter views.',
       'Hold the same scale, level camera, neutral expression, eye height and chin height in both halves. Keep details on the correct anatomical side.'
     )
     if(view){
-      lines.push('Full height T-pose, arms straight out horizontally from the shoulders. Keep both feet flat and level at the same baseline in each view. Leave margins around every fingertip, crown and sole.')
+      lines.push('Match the full height T-pose in image 2, arms straight out horizontally from the shoulders. Keep both feet flat and level at the same baseline in each view. Leave margins around every fingertip, crown and sole.')
       if(kind==='body'){
-        lines.push('Bald, barefoot, wearing opaque fitted short shorts and a snug long-sleeve crop top with the midriff visible. Preserve the precise body outline.')
-        if(previews.outputs.template){
-          refs.push(previews.outputs.template)
-          lines.push('Image 2 shows only the fitting outfit, bald styling and pose. Ignore its identity, physique and markings.')
-        }
-      }else lines.push('Keep the complete original outfit, accessories, footwear and hair. Match every seam, material and hair detail from image 1.')
+        lines.push('Match the bald scalp, bare feet and fitting outfit in image 2. Dress the character in opaque fitted short shorts and a snug long-sleeve crop top with the midriff visible. Preserve the precise body outline.')
+      }else lines.push('Use image 2 only for pose and layout. Keep the complete original outfit, accessories, footwear and hair. Match every seam, material and hair detail from image 1.')
       const profile=previews.outputs[kind+'-side']
-      if(back&&profile){
+      if(back&&profile&&!refs.includes(profile)){
         refs.push(profile)
         lines.push('Match the profile in image '+refs.length+' exactly for scale, pose and placement.')
       }
     }else{
-      lines.push('Detailed head and shoulder portraits. Frame the full crown, chin and neck. Preserve the eyes, brows, ears, lips and jaw exactly.',
-        kind==='face'?'Bald with a clearly visible scalp and ears. Remove headwear, eyewear and accessories.':
-          'Match the original hairstyle, hairline, texture, part, cut, length and volume. Show the full silhouette of the hair with a margin.')
+      lines.push('Use the view angles from image 2 for detailed head and shoulder portraits. Exclude the torso and arms. Frame the full crown, chin and neck. Preserve the eyes, brows, ears, lips and jaw exactly.',
+        kind==='face'?'Match the bald look in image 2 with a clearly visible scalp and ears. Match crown height and skull depth, neutral head pitch, natural eyelid opening and gaze, lip seam, jaw taper, freckles and asymmetric marks. Preserve the original skin texture without beauty retouching or invented makeup. Remove headwear, eyewear and accessories.':
+          'Use image 2 only for alignment. Match the original hairstyle from image 1, hairline, texture, part, cut, length and volume. Show the full silhouette of the hair with a margin.')
     }
     refs.push(...(imageIds??[]))
   }

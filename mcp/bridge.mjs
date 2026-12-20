@@ -11,13 +11,18 @@ export function editorOrigin(value){
 
 // Closing a process suspends its link. Only an explicit editor disconnect
 // revokes it. A command sent before the connection broke is never replayed.
-export function createBridge(origin,defaultPort=port){
+export function createBridge(origin,defaultPort=port,discovery){
+  // Discovery has a separate correlation ID so it never queues or replays
+  // commands during reconnect. Its reply is authenticated like any other.
+  let liveTools
   editorOrigin(origin)
   let listener,peer,pending,pairing,profile,suspended=false,sessionOnly=false,unavailable
   function close(reason='The editor disconnected. Pair again.'){
     const server=listener
     suspended=false
     listener=peer=null
+    liveTools=undefined
+    discovery?.reset()
     for(const socket of server?.clients??[])socket.terminate()
     server?.close()
     pending?.finish(Error(reason))
@@ -61,7 +66,7 @@ export function createBridge(origin,defaultPort=port){
         close(unavailable)
       })
       server.on('connection',socket=>{
-        let expected,next,nonce,checking=false
+        let expected,next,nonce,catalogId,checking=false
         // An old tab without the current proof cannot revoke the paired
         // editor, replace its secret, or occupy the listener indefinitely.
         const deadline=suspended?setTimeout(()=>socket.terminate(),10000):null
@@ -82,6 +87,8 @@ export function createBridge(origin,defaultPort=port){
           }
           if(![editorSuspend,1001,1005,1006].includes(status))return close()
           peer=null
+          liveTools=undefined
+          discovery?.reset()
           suspended=true
           if(pending?.sent)pending.finish(Error('Editor disconnected during the command. Poll current saved state before continuing.'))
         })
@@ -92,6 +99,11 @@ export function createBridge(origin,defaultPort=port){
             const packet=JSON.parse(bytes.toString())
             if(peer){
               const response=reply.parse(packet)
+              if(response.id===catalogId){
+                catalogId=null
+                liveTools=discovery.accept(response.result)
+                return
+              }
               if(pending?.id!==response.id)throw Error()
               if(response.progress)pending.progress(response.progress)
               else if(response.error)pending.finish(Error(response.error))
@@ -121,6 +133,11 @@ export function createBridge(origin,defaultPort=port){
               peer=socket
               clearTimeout(deadline)
               suspended=false
+              if(discovery){
+                discovery.begin()
+                catalogId=crypto.randomUUID()
+                socket.send(JSON.stringify({id:catalogId,name:'humanoit_editor_catalog',api:2,args:{}}))
+              }
               pairing?.finish()
               pending?.send()
             }
@@ -143,8 +160,10 @@ export function createBridge(origin,defaultPort=port){
     if(waiting&&!read)throw Error('Editor is disconnected. Reopen it and poll current saved state before continuing.')
     if(!peer&&!suspended)throw Error(unavailable||(pairing?'Pairing is still in progress.':'Enable MCP in Humanoit and call humanoit_pair first.'))
     if(pending)throw Error('Wait for the previous editor command.')
-    if(!Object.hasOwn(commands,name))throw Error('Unknown editor command.')
-    const tool=commands[name],id=crypto.randomUUID()
+    if(liveTools?!liveTools.has(name):!Object.hasOwn(commands,name))throw Error('Unknown editor command.')
+    // Keep both schema checks for identical tools. A newer schema is data,
+    // never executable code. The tab checks it before and after dispatch.
+    const tool=liveTools?.get(name)??commands[name],id=crypto.randomUUID()
     const packet=JSON.stringify({id,name,args:tool.inputSchema.parse(args),api:2})
     if(Buffer.byteLength(packet)>maxInput)throw Error('Too many arguments. Request a smaller batch.')
     return new Promise((resolve,reject)=>{

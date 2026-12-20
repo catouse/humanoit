@@ -18,8 +18,9 @@ export function exportGeometry(figure){
   out.setIndex(new T.BufferAttribute(b.indices.slice(),1))
   out.setAttribute('position',expandAttribute(g.attributes.position,map))
   out.setAttribute('normal',expandAttribute(figure.exportNormals(),map))
-  const uv=Float32Array.from(b.uv)
-  if(b.engine==='epic')for(let i=0;i<uv.length;i+=2)uv[i]*=.5
+  const uv=Float32Array.from(b.nativeOnly?b.uv:b.tileUV??b.uv)
+  if(b.tileUV)out.setAttribute('uv1',new T.BufferAttribute(b.uv.slice(),2))
+  if(!b.tileUV&&b.engine==='epic')for(let i=0;i<uv.length;i+=2)uv[i]*=.5
   out.setAttribute('uv',new T.BufferAttribute(uv,2))
   return out
 }
@@ -65,16 +66,18 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
   const single=tile!==null
   const h=Math.min(resolution,Math.floor(renderer.capabilities.maxTextureSize/tiles)),w=single?h:h*tiles
   const uvMesh=geometry.clone()
+  if(body.tileUV)uvMesh.setAttribute('paintUV',new T.BufferAttribute(body.tileUV,2))
   for(const [key,attr] of Object.entries(surface.attributes))uvMesh.setAttribute(key,expandAttribute(attr,body.baseIndex))
+  if(body.lining)for(let i=0;i<body.lining.length;i++)uvMesh.attributes.optics.setZ(i,body.lining[i])
   const uniforms={...surface.uniforms,bakeOutput:{value:0},separateMaps:{value:single},bakeTile:{value:new T.Vector2(single?tiles:1,tile??0)},clayMode:{value:mode==='clay'?1:0}}
   const mat=new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,side:T.DoubleSide,
-    vertexShader:surface.attrs+`
+    vertexShader:(body.tileUV?'attribute vec2 paintUV;\n':'')+surface.attrs+`
       uniform vec2 bakeTile;
       varying vec3 surfaceP;
       varying vec3 surfaceN;
       void main(){
-        `+surface.assign+`
+        `+(body.tileUV?surface.assign.replace('vTileUV=uv;','vTileUV=paintUV;'):surface.assign)+`
         surfaceP=position;
         surfaceN=normal;
         gl_Position=vec4(2.*vec2(uv.x*bakeTile.x-bakeTile.y,uv.y)-1.,0.,1.);

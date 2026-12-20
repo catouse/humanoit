@@ -1,3 +1,4 @@
+import {directLibrary} from '../platform/library-cache.js'
 import * as T from 'three'
 import {contentImage} from '../platform/content.js'
 import {libraryId,skinSamples} from './parameters.js'
@@ -120,12 +121,13 @@ export function librarySlot(notify,load=acquire){
     },()=>{
       if(disposed||requested!==job)return
       failed=!!selected
-      notify(failed?item.title+' is missing or invalid. Showing procedural skin. Check Settings → Integrations → Packages.':'')
+      notify(failed&&directLibrary?'Download failed. Select Procedural, then try again.':failed?item.title+' is missing or invalid. Showing procedural skin. Check Settings → Integrations → Packages.':'')
     }).finally(()=>{if(requested===job)requested=null})
     requested=job
   }
   async function ready(){
     while(requested)await requested
+    if(failed&&directLibrary)throw Error('Retry the skin download or choose Procedural before baking.')
     if(failed)throw Error(selected.item.title+' is unavailable. Download it in Packages or choose Procedural before baking.')
   }
   function retry(event){

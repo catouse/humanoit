@@ -45,6 +45,8 @@ Use [the private measurement recipes](references/measure.md) for paired PNGs, ga
 - Choose one signed measurement for the defect and another for a feature that must stay put. Probe one native control on a copy. Read limits, units and locks via `humanoit_list_controls`. Restore the **whole checkpoint** between probes. Writing back a slider can leave a pin, detail layer or sculpt enabled. Use `expected` values in one small `humanoit_set_controls` batch. If an edit is uncertain, inspect before retrying.
 - When the effect is below repeatability, a protected neighbor regresses or the picture gets worse as the score improves, restore and change the hypothesis. Check control coverage and the actual draw path before adding any feature. Fix the smallest missing editable capability only when implementation is in scope.
 
+For a complete registered bald scan, follow [360° head verification](../humanoit-face/SKILL.md#verify-a-registered-head-through-360-degrees). Inspect both surface distance directions and the worst projected contour from the intensive fit. After edits, use `humanoit_verify_head` with the same overview ID. Separate scan agreement from identity and matched portrait review.
+
 ## Finish in the requested environment
 
 Give parallel reviewers the same originals, revision, full view and hardest crop. Ask for the most revealing remaining difference before showing scores. Keep a single owner of the scene and heavy renders. Share only completed frames. Check process completion with bounded waits. Reuse previous stages when their actual inputs are unchanged. Test the weakest angle and transition before a long bake.

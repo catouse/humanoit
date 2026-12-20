@@ -43,15 +43,17 @@ test('DNA rejects invalid inputs and destinations before invoking local tools',a
   await writeFile(source,'test')
   await assert.rejects(run(source),/Invalid .* input/)
   await truncate(source,pins.inputs[key].bytes)
-  await symlink(source,link,'file')
-  await assert.rejects(run(link),/Invalid .* input/)
+  let linked=false
+  try{await symlink(source,link,'file');linked=true}
+  catch(error){if(process.platform!=='win32'||error.code!=='EPERM')throw error}
+  if(linked)await assert.rejects(run(link),/Invalid .* input/)
   const [a,b]=dna.outputs
   const invalid={...outputs,[a]:b?outputs[b]:'relative'}
   await assert.rejects(convertDna({sources:{},outputs:invalid}),/distinct staging paths/)
   const signal=AbortSignal.abort()
   await assert.rejects(checkDna({signal}),{name:'AbortError'})
   await assert.rejects(convertDna({sources:{},outputs,signal}),{name:'AbortError'})
-  assert.deepEqual((await readdir(dir)).sort(),['link','source'])
+  assert.deepEqual((await readdir(dir)).sort(),linked?['link','source']:['source'])
 })
 
 // Each opt-in directory contains the corresponding publisher basenames.

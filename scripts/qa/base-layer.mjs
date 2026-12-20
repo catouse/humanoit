@@ -19,7 +19,7 @@ try{
   const settings=button('Settings')
   const tint=page.getByLabel('Studio one-piece color',{exact:true})
   const tintHex=page.getByLabel('Studio one-piece hex color')
-  const opacity=page.getByRole('slider',{name:'Tint opacity'})
+  const opacity=page.getByRole('slider',{name:'Fabric opacity'})
   // Reproduce the previous Studio preference that used to restore the fitted layer.
   await page.addInitScript(()=>localStorage.setItem('forma.ui.plainClay','false'))
   const materials=()=>page.evaluate(()=>[forma.stage.figure,forma.stage.reference?.figure].filter(Boolean)
@@ -101,7 +101,7 @@ try{
   await opacity.fill('65')
   const tinted=await preview()
   await opacity.fill('100')
-  if(await preview()===tinted)throw Error('Tint opacity did not update live')
+  if(await preview()===tinted)throw Error('Fabric opacity did not update live')
   await button('Reset tint').click()
   assert.equal(await opacity.inputValue(),'50')
   if(await preview()!==before)throw Error('Reset did not restore Studio material')

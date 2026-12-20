@@ -1,5 +1,5 @@
 import {web} from '../../platform/host.js'
-import {currentCompanion,ensureCompanion} from '../../platform/companion.js'
+import {mcpLauncher} from '../../platform/companion.js'
 import {attr,button,div,h,icon,info,span,toggle} from '../ui.js'
 
 const skillURL='https://github.com/azakhary/humanoit/blob/dev/mcp/SKILL.md'
@@ -63,18 +63,13 @@ export function mcpPage(session,handoff){
     action.firstElementChild.replaceWith(icon('LoaderCircle'))
     status.textContent='Checking Companion…'
     try{
-      const ready=await ensureCompanion('mcp',{signal})
+      const launcher=await mcpLauncher(signal)
       if(signal.aborted)return
-      const launcher=currentCompanion().services.mcp
-      if(!ready||!launcher?.available){
-        status.classList.add('error')
-        status.textContent=launcher?.reason||'MCP is off. Connect Companion and try again.'
-        return
-      }
       enable(launcher)
-    }catch{
+    }catch(error){
+      if(signal.aborted)return
       status.classList.add('error')
-      status.textContent='Could not reach Companion. Check that it is running and try again.'
+      status.textContent=error.message
     }finally{
       action.disabled=control.input.disabled=false
       action.removeAttribute('aria-busy')

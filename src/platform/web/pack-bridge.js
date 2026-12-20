@@ -9,16 +9,9 @@ import {contentFiles} from '../../../services/content-catalog.mjs'
 // The active workspace tab owns the grant. The worker can request only
 // catalogued, read-only files. It never receives a token or an arbitrary URL.
 export async function nativeFiles(report){
-  if(!await companion.ensure('packages',{startup:true}))return
-  if(report){
-    report('Checking Companion for updates…')
-    while(await companion.update(report)){
-      await companion.checkNative(new AbortController().signal,['packages'])
-      if(!await companion.ensure('packages',{startup:true}))return
-    }
-    if(!await companion.ensure('packages',{startup:true}))return
-    report('Checking local packages…')
-  }
+  report?.('Checking Companion compatibility…')
+  if(!await companion.ensure('packages',{startup:true,report}))return
+  report?.('Checking local packages…')
   const [result,check]=await Promise.all([packageBase,characterBase].map(route=>companion.request('packages',route,{})))
   const known=key=>Object.hasOwn(files,key)
   if(result.ok&&check.status===404)return workspaceLibrary((await result.json()).present.filter(known))

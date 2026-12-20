@@ -28,5 +28,12 @@ function workerTables(){
   return JSON.parse(request.responseText)
 }
 
+async function localClothing(){
+  const {prepareLocalFiles,localBytes}=await import('../character/compatibility.js')
+  const pins=await prepareLocalFiles()
+  const contact='Addons/stockings/contact.txt'
+  return {textiles:Object.keys(pins).filter(k=>k.startsWith('Addons/textiles/')),
+    [contact]:pins[contact]?new TextDecoder().decode(await localBytes(contact)):undefined}
+}
 const inWorker=typeof DedicatedWorkerGlobalScope!=='undefined'&&globalThis instanceof DedicatedWorkerGlobalScope
-export default inWorker?(inheritedTables??(workerPack&&await workerPack)??workerTables()):await readTables()
+export default import.meta.env?.HUMANOIT_PROFILE_ONLY?(inWorker?{}:await localClothing()):inWorker?(inheritedTables??(workerPack&&await workerPack)??workerTables()):await readTables()

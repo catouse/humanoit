@@ -67,7 +67,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     if(!garment){
       assembly?.skin(geometry,name,shapes)
       assembly?.multi?.apply(geometry,name)
-      if(assembly&&mat.normalMap)portableTangents(geometry)
+      if(assembly&&mat.normalMap)portableTangents(geometry,name==='Fitted body'?b.originalLayout:null)
       if(shapes&&name==='Fitted body')shapeNormals(geometry,b,m)
     }
     const mesh=rigged&&geometry.attributes.skinWeight?new T.SkinnedMesh(geometry,mat):new T.Mesh(geometry,mat)
@@ -230,7 +230,11 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
         limitations:['Local calibration','No independent Mouth Close pose','No tongueRoll channel','Use joint motion and expression shapes separately']}
       if(rig.game){
         const {reduceGameRig}=await import('../rig/game.js')
-        reduceGameRig(out,assembly)
+        reduceGameRig(out,assembly,typeof rig.game==='object'?rig.game:undefined)
+      }
+      if(rig.lod){
+        const {optimizeGameScene}=await import('../rig/optimize.js')
+        await optimizeGameScene(out,typeof rig.lod==='object'?rig.lod:{ratio:rig.lod})
       }
       await rig.progress?.('Writing animation rig…')
     }

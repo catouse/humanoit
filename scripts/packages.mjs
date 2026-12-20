@@ -2,13 +2,13 @@
 // download a restricted package, or replace an existing user's files.
 import {lstat,mkdir,realpath,rename,rm,writeFile,mkdtemp} from 'node:fs/promises'
 import {dirname,join,resolve} from 'node:path'
-import {contentItems} from '../services/content-catalog.mjs'
+import {localFeet} from '../services/content-catalog.mjs'
 import {importContent} from '../services/content-store.mjs'
 import {companionPaths} from '../services/humanoit-home.mjs'
 import {epicRoot} from '../services/epic-paths.mjs'
 import {availableFiles,availableMountedFiles,readPackFile,readMountedFile,readModel,readVerified} from '../services/package-store.mjs'
 import files from '../services/pack-files.json' with {type:'json'}
-import {entries,groups,inventory,managed,textileKeys,footsieKeys} from '../services/package-catalog.mjs'
+import {entries,groups,inventory,managed,textileKeys} from '../services/package-catalog.mjs'
 import {missingCharacter,generatedKeys} from '../services/character-catalog.mjs'
 import {fileURLToPath} from 'node:url'
 
@@ -79,7 +79,7 @@ export function importTextiles(source,root=epicRoot){
 }
 export function importFootsie(source,root=epicRoot,profile=false){
   const group=profile?'footsie2-profile':'footsie2'
-  return importAddon(source,root,group,footsieKeys.filter(key=>files[key].group===group))
+  return importAddon(source,root,group,localFeet.find(item=>item.id===group).keys)
 }
 async function importAddon(source,root,group,keys){
   const prefix='Addons/'+group+'/'
@@ -108,7 +108,7 @@ async function importAddon(source,root,group,keys){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const [action,dir,target]=process.argv.slice(2)
   if(['import-footsie2','import-footsie2-profile'].includes(action)&&dir){
-    const item=contentItems.find(item=>item.id===action.slice('import-'.length))
+    const item=localFeet.find(item=>item.id===action.slice('import-'.length))
     await importFootsie(dir,epicRoot,item.id==='footsie2-profile')
     await importContent(item,companionPaths().root,key=>readPackFile(key,epicRoot))
     console.log('Installed verified local library package',item.title)

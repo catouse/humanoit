@@ -42,10 +42,10 @@ export async function chooseBridgePort(candidates=mcpPorts){
 }
 
 export async function capabilities(key){
-  const services={packages:{available:true,tools:true,library:libraryProtocol},connection:{available:true},keys:{available:true},wizard:{available:true},hair:{available:true},lips:{available:true}}
+  const services={packages:{available:true,api:1,security:1,tools:true,library:libraryProtocol},connection:{available:true},keys:{available:true},wizard:{available:true,api:1},hair:{available:true},lips:{available:true}}
   if(!key||key==='mcp'){
     const port=await chooseBridgePort()
-    services.mcp=port?{available:true,backend:'stdio',port,command:process.execPath,
+    services.mcp=port?{available:true,api:1,backend:'stdio',port,command:process.execPath,
       args:[fileURLToPath(new URL('../mcp/server.mjs',import.meta.url))]}:
       {available:false,reason:'All MCP ports are busy. Close another assistant connection, then check again.'}
   }

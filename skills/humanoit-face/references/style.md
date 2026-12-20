@@ -2,6 +2,8 @@
 
 Use [portrait-style](../../../scripts/fit/portrait-style.mjs) when the shape reads well enough to judge appearance, or when the same geometry looks wrong after changing the light. This comparison runs in an isolated local Chrome session on a Petite starter with the groom hidden. Every row has a private, importable project. The user's editor, project and library stay untouched.
 
+Wizard `fitPortrait` separates `lip-shape` (only form) from `lips` (only surface). This private CLI captures both in the `lip-shape` experiment. Compare tint independently before carrying a winning shape forward.
+
 ## Pick the input
 
 - For a new fit use the [first-pass candidate](../../humanoit-fitting/references/first-pass.md#portrait-with-a-private-head-mesh) in JSON. The editor needs the local Creator packages and a development URL. A camera-ready, single front crop is essential for automated fitting. Use a second photo to check the profile.

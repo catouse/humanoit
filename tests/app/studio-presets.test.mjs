@@ -72,3 +72,11 @@ test('a fitted profile with its own station grid survives repeated saves without
     assert.throws(()=>normalizeProject({...input,detail:{sections:{...sections,...broken}}}),/Invalid/)
   }
 })
+
+test('the version 3 Petite project ID migrates once and retains the saved edits',()=>{
+  const state=normalizeProject({...project(),version:3,engine:'epic',preset:'petite',amount:62})
+  assert.equal(state.preset,'asian')
+  assert.equal(state.amount,62)
+  assert.equal(normalizeProject(state).preset,'asian')
+  assert.throws(()=>normalizeProject({version:3,engine:'momentum',preset:'petite'}),/unavailable preset/)
+})

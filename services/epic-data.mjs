@@ -15,7 +15,7 @@ function verified(root,key,name=key){
   return validate(readFileSync(file),files[key])
 }
 const table=(...args)=>verified(...args).toString('utf8')
-export function loadTables(root=epicRoot,models=modelRoot){
+export function loadTables(root=epicRoot,models=modelRoot,profile){
   function readTable(key){
     const name='Tables/'+key
     try{return table(root,name)}
@@ -25,7 +25,7 @@ export function loadTables(root=epicRoot,models=modelRoot){
       return table(models,name,join(managedFolder,group,name))
     }
   }
-  const data=Object.fromEntries(tables.map(key=>[key,parseTable(key,readTable(key))]))
+  const data=Object.fromEntries(tables.filter(key=>!profile?.has('Tables/'+key)).map(key=>[key,parseTable(key,readTable(key))]))
   // Worker contacts and geometry need synchronous access. Only literal
   // verified data crosses this boundary, never a generated JS module.
   for(const key of [atlasKey,contactKey]){

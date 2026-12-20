@@ -4,9 +4,9 @@ import {once} from 'node:events'
 import {readFile,realpath} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {build} from 'vite'
-import {stageLocalCompanion} from './local-companion.mjs'
-import {indexLocalLibrary} from './local-library.mjs'
+import {build,loadEnv} from 'vite'
+import {localModelOnly} from './character-runtime/isolated.mjs'
+import {localObjects} from '../services/library-preview.mjs'
 import {webServer} from '../deploy/web.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -41,8 +41,17 @@ export async function serveEditor(port,{server=webServer(),request=fetch,read=re
   return url
 }
 
+export async function localEditor(){
+  const home=process.env.HUMANOIT_HOME||loadEnv('web',root,'HUMANOIT_PREVIEW_HOME').HUMANOIT_PREVIEW_HOME
+  if(!home)throw Error('Set HUMANOIT_HOME to the prepared private preview directory.')
+  const {api}=await localModelOnly(home,true)
+  return webServer({...api,library:localObjects(home)})
+}
+
 async function main(){
-  const port=editorPort(process.argv.slice(2))
+  const preview=process.argv[2]==='--preview'
+  const args=process.argv.slice(preview?3:2)
+  const port=preview&&!args.length?5850:editorPort(args)
   process.chdir(root)
   for(const dir of ['output','output/web']){
     try{if(await realpath(dir)!==resolve(dir))throw Error('Unexpected linked output directory '+dir)}
@@ -52,10 +61,9 @@ async function main(){
   process.env.HUMANOIT_EDITOR_ORIGIN=''
   // Use the web asset allowlist and verified downloads. Never mount public/
   // or serve the checkout, and remove stale files from the generated site.
-  await build({mode:'web',build:{outDir:'output/web',emptyOutDir:true,copyPublicDir:false}})
-  await stageLocalCompanion('output/web')
-  await indexLocalLibrary()
-  await serveEditor(port)
+  const server=await localEditor()
+  if(!preview)await build({mode:'web',build:{outDir:'output/web',emptyOutDir:true,copyPublicDir:false}})
+  await serveEditor(port,{server})
   console.log('Humanoit Editor at http://localhost:'+port+'/editor')
 }
 

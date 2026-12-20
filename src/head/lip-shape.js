@@ -105,6 +105,7 @@ export function limitLipProfiles(side){
 // Hold the last section past each end as the deformation dies away.
 const upper=[12104,6163,6155,6151,6094,6096,6099,6089,6085,6087,6093,6137,6139,6135]
 const lower=[2878,3104,3103,3087,3088,3122,3091,3092,3093,3094,3100,3096,3097,3108]
+export const lipRims={upper,lower}
 function rim(a,ids,x){
   let i=1
   while(i<ids.length-1&&a[3*ids[i]]*1000<x)i++

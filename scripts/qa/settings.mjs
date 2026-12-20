@@ -37,7 +37,8 @@ const state=()=>page.evaluate(()=>{
   return {units:c.units,limits:c.showEnds,ruler:c.ruler,joints:c.allBones,texture:c.resolution,
     fill:c.s.look.renderStyle??'realistic',face:!!c.s.look.animeFace,
     routine:c.motion.template,full:c.motion.fullTake,camera:c.s.camera,ranges:c.s.ranges,undo:c.undo.length,
-    tint:c.stage.figure.surface.uniforms.studioFabric.value.getHexString()}
+    tint:c.stage.figure.surface.uniforms.studioFabric.value.getHexString(),
+    opacity:c.stage.figure.surface.uniforms.studioOpacity.value}
 })
 try{
   await page.goto(root+'editor.html?qa=1&preset=asian')
@@ -45,6 +46,29 @@ try{
   const original=await state()
   await open()
   await shot('editor')
+  // Language follows the same Save and Cancel rules as the other preferences.
+  const locale=()=>page.locator('html').getAttribute('lang')
+  await label('Language').selectOption('zh-CN')
+  await done('Cancel')
+  assert.equal(await locale(),'en')
+  await open()
+  assert.equal(await label('Language').inputValue(),'en')
+  await label('Language').selectOption('zh-CN')
+  await done()
+  assert.equal(await locale(),'zh-CN')
+  await button('设置',page).click()
+  const chinese=page.getByRole('dialog',{name:'设置',exact:true})
+  const filter=chinese.getByRole('searchbox')
+  for(const term of ['Measurement units','测量单位']){
+    await filter.fill(term)
+    await button('编辑器',chinese).waitFor()
+  }
+  await filter.fill('')
+  await chinese.getByLabel('Language',{exact:true}).selectOption('en')
+  await button('保存',chinese).click()
+  await chinese.waitFor({state:'hidden'})
+  assert.equal(await locale(),'en')
+  await open()
   await click('General')
   assert(await button('Editor').isHidden())
   await click('General')
@@ -66,7 +90,7 @@ try{
   await search.press('Escape')
   await click('Studio one-piece')
   await label('Studio one-piece hex color').fill('#235698')
-  await label('Tint opacity').fill('100')
+  await label('Fabric opacity').fill('100')
   assert.equal((await state()).tint,'235698')
   await click('Camera')
   await click('35 mm')
@@ -93,7 +117,7 @@ try{
   await toggle('Transparent background')
   await click('Studio one-piece')
   await label('Studio one-piece color').fill('#139856')
-  await label('Tint opacity').fill('47')
+  await label('Fabric opacity').fill('47')
   await click('Textures')
   await label('Texture size').selectOption('1024')
   await label('Base layer hex color').fill('#8A4567')
@@ -126,7 +150,7 @@ try{
   await done()
   assert.deepEqual(writes,[{gemini:'fake-secret',geminiLips:false,tripo:null,tripoEnabled:false,tripoMulti:false},{gemini:'fake-secret',geminiLips:false,tripo:null,tripoEnabled:false,tripoMulti:false}])
   assert.equal(await page.evaluate(()=>JSON.stringify([localStorage,humanoit.s]).includes('fake-secret')),false)
-  const saved={...original,units:'mm',limits:true,ruler:false,joints:true,texture:1024,routine:'quiet',full:false,tint:(await state()).tint}
+  const saved={...original,units:'mm',limits:true,ruler:false,joints:true,texture:1024,routine:'quiet',full:false,tint:'139856',opacity:.47}
   assert.deepEqual(await state(),saved)
   await page.reload()
   await ready()
@@ -136,7 +160,7 @@ try{
   assert.equal(await label('PNG resolution').inputValue(),'2048')
   assert(await label('Transparent background').isChecked())
   await click('Studio one-piece')
-  assert.equal(await label('Tint opacity').inputValue(),'47')
+  assert.equal(await label('Fabric opacity').inputValue(),'47')
   await click('Textures')
   assert.equal(await label('Base layer color').inputValue(),'#8a4567')
   await click('Tripo')

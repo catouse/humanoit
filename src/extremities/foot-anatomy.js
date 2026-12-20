@@ -1,4 +1,4 @@
-import {footsieData} from '../platform/footsie.js'
+import {footBinding,footsieData} from '../platform/footsie.js'
 import {footCageMap} from './foot-anatomy-map.js'
 import {coverSamples} from './foot-anatomy-cover.js'
 import {seatCortex,padStops} from './foot-anatomy-spacing.js'
@@ -134,7 +134,7 @@ function softPart(source,link,bind,sign){
 export function bindFootAnatomy(body,side,fit,atlas,links){
   if(links.anatomy!==atlas.sha256)throw Error('Anatomy and tissue data are from different fits.')
   const map=footCageMap(body,fit,side),sign=side==='left'?1:-1
-  const cover=coverSamples(fit,map,sign),parts=[],solvers=[]
+  const cover=coverSamples(fit,map,sign,body),parts=[],solvers=[]
   const seated=seatCortex(atlas.parts)
   let tibia
   for(const source of atlas.parts){
@@ -184,6 +184,6 @@ export function bindFootAnatomy(body,side,fit,atlas,links){
 }
 
 export async function createFootAnatomy(body,side='left'){
-  const [fit,atlas,links]=await Promise.all(['fit','anatomy','coupling'].map(footsieData))
+  const [fit,atlas,links]=await Promise.all([footBinding(),footsieData('anatomy'),footsieData('coupling')])
   return bindFootAnatomy(body,side,fit,atlas,links)
 }

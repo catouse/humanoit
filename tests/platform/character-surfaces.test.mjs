@@ -68,10 +68,13 @@ test('the retired surface route cannot install or expose old palettes and masks'
   }
 })
 
-test('official faces and illustrated starters have distinct portraits in the web build without a private pack',async()=>{
+test('official faces and illustrated starters have distinct bundled or pinned portraits without a private pack',async()=>{
   const {starter}=await import('../../src/content/starter.js')
   const {facePackages}=await import('../../src/content/character-library.js')
-  const portraits=[...starter.faces,...facePackages].map(item=>'thumbs/faces/'+item.id+'.webp')
+  const {libraryObjects,objectName}=await import('../../services/content-catalog.mjs')
+  const faces=[...starter.faces,...facePackages]
+  const pinned=faces.filter(item=>item.preview)
+  const portraits=faces.filter(item=>!item.preview).map(item=>'thumbs/faces/'+item.id+'.webp')
   for(const body of starter.bodies)if(body.thumb)portraits.push(body.thumb.replace(/^\.\//,''))
   const assets=(await readFile('services/web-assets.txt','utf8')).split(/\r?\n/)
   const images=new Set()
@@ -81,5 +84,10 @@ test('official faces and illustrated starters have distinct portraits in the web
     assert.equal(bytes.toString('ascii',8,12),'WEBP',path)
     images.add(createHash('sha256').update(bytes).digest('hex'))
   }
-  assert.equal(images.size,portraits.length)
+  for(const {id,preview} of pinned){
+    assert.ok(!assets.includes('thumbs/faces/'+id+'.webp'))
+    assert.deepEqual(libraryObjects.get(objectName(preview)),preview)
+    images.add(preview.sha256)
+  }
+  assert.equal(images.size,portraits.length+pinned.length)
 })

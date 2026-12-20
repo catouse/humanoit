@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {footBinding} from '../../scripts/foot-binding.mjs'
 import {bindFootAnatomy} from '../../src/extremities/foot-anatomy.js'
 import {padStops} from '../../src/extremities/foot-anatomy-spacing.js'
 import {footCageMap} from '../../src/extremities/foot-anatomy-map.js'
@@ -116,4 +117,25 @@ test('reusing the same rest buffer after a shape edit updates the bone fit',()=>
   for(let i=0;i<rest.length;i+=3)rest[i]*=.7
   model.update(frame)
   near(length(bone),baseline*.7)
+})
+
+test('compact study follows both feet exactly without carrying the source mesh or skeleton',()=>{
+  const {body,fit,atlas,links,bind}=fixture()
+  body.triangles=body.indices.map(i=>body.baseIndex[i])
+  Object.assign(fit,{normal:fit.position,toe:new Uint8Array(4)})
+  for(const side of ['left','right'])fit[side].joints=[0,0,0,0,0,0,0,0,.11]
+  const compact=JSON.parse(JSON.stringify(footBinding(body,fit,atlas,links)))
+  assert.deepEqual(Object.keys(compact),['topology','left','right'])
+  for(const side of ['left','right']){
+    assert.deepEqual(Object.keys(compact[side]),['map','cover','toeBase','arm'])
+    assert.ok(compact[side].cover[0].length>0)
+    const a=bind(side),b=bindFootAnatomy(body,side,compact,atlas,links)
+    for(const offset of [0,.03]){
+      const positions=body.anchor.map((x,i)=>i%3===1?x+offset:x)
+      for(const model of [a,b])model.update({positions})
+      assert.deepEqual(b.parts,a.parts)
+    }
+  }
+  compact.topology++
+  assert.throws(()=>bindFootAnatomy(body,'left',compact,atlas,links),/topology/)
 })

@@ -25,6 +25,7 @@ export function overviewContent(nodes,node,pieces){
     // Stable slots let a profile arrive before the front without moving tiles.
     const images=previewSlots.map(slot=>image(slot,outputs[slot]))
     const count=images.filter(({id})=>id).length
+    if(!count&&outputs.template)return gallery([image('template',outputs.template)],'Template')
     return {kind:'views',images:count?images:[],caption:status==='locked'?undefined:count+'/'+images.length}
   }
   if(id==='assembly'&&(status==='locked'||!Object.keys(outputs).length)){
@@ -49,7 +50,7 @@ export function overviewContent(nodes,node,pieces){
     }
     if(id.startsWith('apparel-'))return gallery(captures(node))
     if(id==='head'){
-      const face=['triptych','eyes','lips','scan-view'].filter(slot=>outputs[slot])
+      const face=['triptych','eyes','lips','scan-orbit','scan-view'].filter(slot=>outputs[slot])
       if(face.length)return gallery(face.map(slot=>image(slot,outputs[slot])))
     }
     const views=captures(node).filter(({slot})=>primary.includes(slot))

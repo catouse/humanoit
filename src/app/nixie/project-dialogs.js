@@ -123,8 +123,9 @@ export function saveAs(name,submit,message=''){
 
 export function launcher({closed=false,open}){
   const create=()=>open({fresh:true})
-  async function importFile(){
-    const external=await readFile('.humanoit,.ultrahuman,.forma,.zip,.json')
+  const projectTypes='.humanoit,.ultrahuman,.forma'
+  async function pickFile(accept){
+    const external=await readFile(accept)
     return external&&open({external})
   }
   const dialog=attr(h('dialog','pg-project-launcher'),{'aria-label':'Project launcher'})
@@ -167,8 +168,6 @@ export function launcher({closed=false,open}){
     browser:['Browser saves','Library'],
     folder:[importLabel,'FolderOpen']
   }
-  const wizard=start('Open wizard','Build from reference images','Waypoints',()=>run(()=>open({fresh:true,wizard:true})))
-  wizard.classList.add('pg-open-wizard')
   const recent=start('Recent Projects','Local files and browser saves','Clock',()=>refresh('recent'))
   const templates=start('Explore Templates','Start from a character template','Image',()=>refresh('templates'))
   const directory=start(importLabel,'Open copies from another folder','FolderOpen',()=>refresh('folder'))
@@ -180,8 +179,9 @@ export function launcher({closed=false,open}){
     button('About Humanoit',showAbout,'Info','link about-link'),
     div('pg-welcome-start',span('pg-welcome-section-label','Start'),
       start('New Project','Start with a fresh character','FilePlus2',()=>run(create),true),
-      wizard,directory,templates,recent),
-    div('pg-welcome-more',button('Import file',()=>run(importFile),'FileUp','link'),library),
+      start('Open Project','Browse for a .humanoit file','FileBox',()=>run(()=>pickFile(projectTypes))),
+      directory,templates,recent),
+    div('pg-welcome-more',button('Import file',()=>run(()=>pickFile(projectTypes+',.zip,.json')),'FileUp','link'),library),
     div('pg-welcome-foot',span('pg-welcome-foot-dot'),status))
   const folder=folderControls(dialog,error,()=>{
     // A folder change invalidates every displayed file before the next

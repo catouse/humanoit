@@ -83,3 +83,19 @@ test('rollback plus sparse refinement reports the exact remeasured candidate aga
   commands.humanoit_fit_head.outputSchema.parse({...review,fitId:crypto.randomUUID(),alignmentRmsMm:.1,
     samples:report.samples,excludedSamples:report.excludedSamples,limits:[],controls:1,stop:'synthetic'})
 })
+
+test('intensive fit reports independent triangle samples and skips skull changes on an open patch',async()=>{
+  const {columns}=await import('../../src/precision/solve/head-volume.js')
+  const {args,fit}=fixture()
+  const g=args.bvh.geometry
+  args.grid=columns(g.attributes.position.array,g.index.array)
+  const {report}=reviewHeadFit(args,fit,{intensive:true})
+  const {detail}=report.review
+  assert.equal(detail.before.valid,false)
+  assert.equal(detail.passes[0].accepted,false)
+  assert.equal(detail.triangles.before.All.n,detail.triangles.after.All.n)
+  assert.ok(detail.triangles.after.All.n>100)
+  assert.ok(report.review.addedPoints<=256)
+  commands.humanoit_fit_head.outputSchema.parse({...report.review,fitId:null,alignmentRmsMm:.1,
+    samples:report.samples,excludedSamples:report.excludedSamples,limits:[],controls:1,stop:'synthetic'})
+})

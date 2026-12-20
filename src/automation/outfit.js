@@ -5,6 +5,7 @@ import {surfaceFamily,templates,underLayer} from '../clothing/definitions.js'
 import {editRegion,moveGarment,packWardrobe,patternPhysicalRanges,removeGarment,setBaseCoverage} from '../clothing/wardrobe.js'
 import {materialControls} from '../clothing/shader-settings.js'
 import {CommandError} from './errors.js'
+import {studioTint} from '../studio/base-layer.js'
 
 const presets=garmentPresets.map(({id,type,name})=>({id,type,name}))
 const versions=new WeakMap()
@@ -24,8 +25,9 @@ export function versionOf(ctx){
 export function outfit(ctx){
   const items=ctx.s.wardrobe?.items??[]
   const look=underLayer(ctx.s.look,items)
+  const visible=studioTint.opacity>0
   return {version:versionOf(ctx),clothing:ctx.s.look.clothing!==false,
-    studioBase:{top:!look.meshTop,bottom:!look.meshShorts},
+    studioBase:{top:visible&&!look.meshTop,bottom:visible&&!look.meshShorts},
     layers:items.map(item=>({
       id:item.id,type:item.type,visible:item.visible,color:item.regions.whole.material.color,
       ...(item.pattern&&{baseCoverage:item.baseCoverage??'none'}),

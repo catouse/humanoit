@@ -178,13 +178,15 @@ export function libraryPanel(ctx,{open,generate,edit,remove,forget,signal}){
       if(!signal.aborted)offers.append(button(item.title+' · Packages',()=>ctx.preferences('packages'),'Download','secondary fill'))
       return
     }
-    const [preview]=item.keys
-    const bytes=await readLibraryFile(preview,signal)
     if(signal.aborted)return
-    const thumb=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
-    signal.addEventListener('abort',()=>URL.revokeObjectURL(thumb),{once:true})
     const id='library:'+item.id
-    grid.prepend(card({name:item.title,id,thumb,builtIn:true,load:()=>readPackageHair(item,signal)}))
+    const box=card({name:item.title,id,builtIn:true,load:()=>readPackageHair(item,signal)})
+    grid.prepend(box)
+    const bytes=await readLibraryFile(item.keys[0],signal).catch(()=>null)
+    if(!bytes||signal.aborted)return
+    const url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+    signal.addEventListener('abort',()=>URL.revokeObjectURL(url),{once:true})
+    box.querySelector('.hair-preview')?.replaceWith(attr(h('img'),{alt:'',src:url}))
   })().catch(e=>{if(!signal.aborted)ctx.error(e)})
   const available=row=>!retiredCut(row.groom?.cut)&&(!hideResearch||!researchHair(row.groom,undefined,row.item?.id))
   listHairstyles().then(rows=>{

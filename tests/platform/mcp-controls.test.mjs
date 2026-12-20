@@ -364,3 +364,15 @@ test('invalid, stale and unavailable preview settings never partially switch the
   assert.equal(ctx.undo.length,0)
   assert.equal(set({}).renderStyle,'anime')
 })
+
+test('head pitch edits use the posture axis, preserve other rotations and respect locks',()=>{
+  const {ctx,call}=editor()
+  ctx.s.angles={neck_01:[1,2,-6],neck_02:[0,0,-1]}
+  const ids=['posture.neck_01','posture.neck_02','posture.head']
+  assert.deepEqual(call('list_controls',{ids}).controls.map(c=>c.value),[-6,-1,0])
+  const changes=ids.map((id,i)=>({id,value:i===2?1.5:0}))
+  call('set_controls',{changes})
+  assert.deepEqual(ctx.s.angles,{neck_01:[1,2,0],head:[0,0,1.5]})
+  ctx.motion={active:true}
+  assert.throws(()=>call('set_controls',{changes}),/locked/)
+})

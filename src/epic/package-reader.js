@@ -1,3 +1,4 @@
+import {characterBytes} from '../character/browser.js'
 import {packFetch,packImage,hasPackageFile} from '../platform/pack-reader.js'
 // Only packaged character files can be loaded through this adapter. Never use
 // a project name or an arbitrary filesystem path as a model source.
@@ -23,6 +24,11 @@ export function runtimeURL(name,root=globalThis.conformRoot||base,image=true){
   return url.href
 }
 export function fetchRuntime(name,{root,signal}={}){
+  if(import.meta.env?.MODE==='web'&&(name==='studio/epic.skin'||name==='studio/epic.ao')){
+    return characterBytes(name,signal).then(bytes=>new Response(bytes, {headers:{'Content-Length':String(bytes.length)}}))
+  }
+  if(import.meta.env?.MODE==='web')
+    throw Error('This operation requires character files unavailable in this browser build.')
   return packFetch(runtimeURL(name,root,false),{...local,signal})
 }
 

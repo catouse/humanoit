@@ -2,19 +2,22 @@ import {CommandError} from './errors.js'
 import {commands} from './headfit-protocol.js'
 import {attachPack} from '../platform/pack-reader.js'
 import {anchors} from '../precision/solve/surface.js'
+import {orbitImage} from './head-orbit-image.js'
 
-const previews=new WeakMap()
-export function cleanup(ctx){previews.delete(ctx)}
+// Retain only the coordinate transform and scan identity for later checks.
+// Applying a candidate consumes its edit token, never the registration.
+const previews=new WeakMap(),frames=new WeakMap()
+export function cleanup(ctx){previews.delete(ctx);frames.delete(ctx)}
 
 // Use the same projection, successive quarter turns and solver as Face
 // Precision. Terminate after each request, retaining no decoded scan.
 async function solve(ctx,file,item,args,{progress,signal}){
   let fit
-  if(args.marks){
+  if(args.marks||item.frozen){
     const {referenceFitDocument}=await import('../app/precision-reference.js')
-    fit={points:Object.fromEntries(anchors.map(([key],i)=>[key,args.marks[i]])),
+    fit={verify:item.verify,frozen:item.frozen,points:args.marks&&Object.fromEntries(anchors.map(([key],i)=>[key,args.marks[i]])),
       doc:referenceFitDocument(ctx),direct:ctx.body.head.direct,fitBite:args.fitBite,
-      review:{guardMotion:args.guardMotion,refine:args.refine}}
+      review:{guardMotion:args.guardMotion,refine:args.refine,intensive:args.intensive}}
   }
   signal.throwIfAborted()
   const worker=attachPack(new Worker(new URL('../precision/solve/worker.js',import.meta.url),{type:'module',name:'Head scan preview'}))
@@ -31,7 +34,7 @@ async function solve(ctx,file,item,args,{progress,signal}){
         if(data.markError)return reject(new CommandError('Check the seven marks on the frontal overview. Registration must be within 9 mm RMS.'))
         if(data.message)progress(data.message)
         if(data.entry)progress('Fitting face · step '+data.entry.iteration+' / 12')
-        if(data.fit)return resolve(data)
+        if(data.fit||data.orbit)return resolve(data)
         if(!data.rgba)return
         if(!data.sha256||fit&&data.sha256!==item.sha256)
           return reject(new CommandError('The scan changed. Get a new head overview.'))
@@ -68,14 +71,20 @@ export async function headFit(ctx,name,args,options,store,process=solve,encode=p
   if(overview){
     const workflow=args.wizardId?(await import('../wizard/controller.js')).trackHead(args.wizardId,args.file):null
     guard()
+    frames.delete(ctx)
     previews.set(ctx,{workflow,origin:ctx.origin,state:ctx.s,snapshot:JSON.stringify(ctx.snapshot()),folder:store.id,
       turn:args.turn,file:args.file,overviewId:crypto.randomUUID()})
   }
-  const item=previews.get(ctx)
+  const verify=name==='humanoit_verify_head'
+  const frame=verify&&frames.get(ctx)
+  const source=frame||previews.get(ctx)
+  if(verify&&(!source||source.overviewId!==args.overviewId||!source.sha256||(frame?args.marks:!args.marks)))
+    throw new CommandError('Use the intensive fit overviewId alone, or supply seven marks with a new standalone overview.')
+  const item=verify?{...source,verify:true,...(frame&&{snapshot:JSON.stringify(ctx.snapshot())})}:source
   function check(){
     guard()
     item?.workflow?.check()
-    if(!item||item!==previews.get(ctx)||store.connected===false||item.folder!==store.id||
+    if(!item||source!==(frame?frames:previews).get(ctx)||store.connected===false||item.folder!==store.id||
       item.origin!==ctx.origin||item.state!==ctx.s||item.snapshot!==JSON.stringify(ctx.snapshot())||
       ctx.motion?.active||ctx.motion?.dynamic)throw new CommandError('Get a new head overview for this character and Projects folder.')
   }
@@ -84,7 +93,7 @@ export async function headFit(ctx,name,args,options,store,process=solve,encode=p
     if(!item.fitId||args.fitId!==item.fitId)throw new CommandError('Use the latest reviewed fitId from humanoit_fit_head.')
     function applyEdit(){
       check()
-      cleanup(ctx)
+      previews.delete(ctx)
       ctx.edit(s=>s.head=item.head,'commit',{panel:true})
       if(ctx.s.head!==item.head)throw new CommandError('The editor rejected this head fit.')
       return ctx.files?.recovery?.flush()
@@ -94,8 +103,11 @@ export async function headFit(ctx,name,args,options,store,process=solve,encode=p
     return {fitId:item.fitId,applied:true}
   }
   if(!overview&&item.overviewId!==args.overviewId)throw new CommandError('Use the latest head overview.')
-  delete item.fitId
-  delete item.head
+  if(!verify){
+    frames.delete(ctx)
+    delete item.fitId
+    delete item.head
+  }
   const file=await store.readMesh(item.file,item.folder).catch(()=>{
     throw new CommandError('Choose a head GLB or OBJ up to 256 MB in Projects.')
   })
@@ -113,6 +125,16 @@ export async function headFit(ctx,name,args,options,store,process=solve,encode=p
     }
     return {overviewId:item.overviewId,turn:item.turn,labels:anchors.map(([,label])=>label),image}
   }
+  const diagnostic=data.orbit?{orbit:data.orbit,image:orbitImage(data.orbit,data.tiles,verify)}:{}
+  const remember=()=>{
+    if(data.registration)frames.set(ctx,{frozen:data.registration,origin:item.origin,state:item.state,
+      folder:item.folder,turn:item.turn,file:item.file,sha256:item.sha256,overviewId:item.overviewId})
+  }
+  if(verify){
+    const result=commands.humanoit_verify_head.outputSchema.parse({...diagnostic,alignmentRmsMm:data.rms})
+    remember()
+    return result
+  }
   const {report,head}=data.fit
   const {history,samples,excludedSamples,review,limits,controls,stop}=report
   if(!review)throw new CommandError('Missing motion report. Reload the editor before fitting again.')
@@ -120,11 +142,12 @@ export async function headFit(ctx,name,args,options,store,process=solve,encode=p
   const safe=!review.safetyFlags.length&&!review.motion.flags.length&&!review.motion.flaggedSteps&&
     !review.motion.worst.low&&!review.motion.worst.reversed
   const result=commands.humanoit_fit_head.outputSchema.parse({
-    ...review,fitId:changed&&safe?crypto.randomUUID():null,alignmentRmsMm:data.rms,
+    ...review,...diagnostic,fitId:changed&&safe?crypto.randomUUID():null,alignmentRmsMm:data.rms,
     samples,excludedSamples,limits,controls,stop
   })
   if(item.workflow)await item.workflow.measured(result,signal)
   check()
+  remember()
   if(result.fitId)Object.assign(item,{fitId:result.fitId,head:structuredClone(head)})
   return result
 }

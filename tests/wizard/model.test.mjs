@@ -9,7 +9,7 @@ function session(){
   for(const id of ['ref','other','candidate','garment',...previewSlots])
     state.images[id]={id,name:id+'.png',mimeType:'image/png'}
   const send=(type,nodeId,options={})=>{
-    state=reduceWizard(state,{type,nodeId,time:1700000000000,stamp:state.nodes[nodeId]?.apparel?.stamp,...options})
+    state=reduceWizard(state,{type,nodeId,time:1700000000000,stamp:nodeId==='head'?'v1':state.nodes[nodeId]?.apparel?.stamp,...options})
     return state
   }
   const output=(nodeId,slot,id='candidate')=>send('output',nodeId,{slot,images:[id]})
@@ -34,6 +34,12 @@ function session(){
     if(isFittingBranch(nodeId)&&['review','done'].includes(status)){
       if(isApparel(nodeId)&&!(nodeId==='clothing'&&Object.values(state.nodes).some(n=>n.id.startsWith('apparel-')&&n.status!=='approved')))
         verify(nodeId)
+      if(nodeId==='head'){
+        for(const slot of ['triptych','eyes','lips'])output('head',slot)
+        send('fitPreview','head',{images:['candidate']})
+        for(const role of ['critic','lead'])send('headVerdict','head',{role,reviewer:role,preview:'candidate',verdict:'PASS',
+          notes:'Verified',geometry:'Shape',portrait:'Skin',motion:'Smile'})
+      }
       const id='sheet-'+state.revision+'-'+nodeId
       state.images[id]={id,name:id+'.png',mimeType:'image/png'}
       options.images=[id]
@@ -124,9 +130,9 @@ test('the user starts with images and decides on the master, preserving each rev
   assert.equal(n('previews').status,'ready')
 })
 
-test('a complete preview sheet gates four parallel workers and template replacement invalidates fits',()=>{
+test('a complete preview sheet gates four parallel workers and the fixed template survives restarts',()=>{
   const {send,approveMaster,output,progress,n}=session()
-  send('template',undefined,{images:['ref']})
+  n('previews').outputs.template='ref'
   approveMaster()
   assert.equal(previewSlots.length,10)
   for(const slot of previewSlots.slice(0,-1))output('previews',slot,slot)
@@ -147,12 +153,13 @@ test('a complete preview sheet gates four parallel workers and template replacem
   send('approve','previews')
   for(const key of ['head','body','hair','clothing'])assert.equal(n(key).status,'ready')
   progress('body','done')
-  send('template',undefined,{images:['other']})
-  assert.deepEqual(n('previews').outputs,{template:'other'})
+  assert.throws(()=>send('template',undefined,{images:['other']}))
+  send('restart','previews')
+  assert.deepEqual(n('previews').outputs,{template:'ref'})
   assert.equal(n('body').status,'locked')
   assert.equal(n('ideation').status,'approved')
   send('restart','ideation')
-  assert.deepEqual(n('previews').outputs,{template:'other'})
+  assert.deepEqual(n('previews').outputs,{template:'ref'})
   assert.equal(n('previews').status,'locked')
   assert.deepEqual(n('ideation').messages[0].images,['ref'])
 })

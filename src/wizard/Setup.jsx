@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Box,ChevronRight,Copy,Images,Link2} from 'lucide-react'
 import {getIntegrationStatus} from '../app/api-keys.js'
-import {ensureCompanion} from '../platform/companion.js'
+import {ensureCompanion,mcpLauncher} from '../platform/companion.js'
 import './setup.css'
 
 function useKeys(){
@@ -43,16 +43,17 @@ function Provider({id,name,icon:Icon,keys,allowed,requesting,toggle,settings,chi
 }
 
 function Pairing({assistant,settings}){
-  const paired=assistant.paired,ready=paired&&assistant.control&&assistant.capture
+  const paired=assistant.paired,full=assistant.enabled&&assistant.control&&assistant.capture&&assistant.files
   const waiting=assistant.linked&&!paired
-  const detail=waiting?'Reconnecting…':!assistant.enabled?'Enable MCP':!paired?'Pair assistant':!ready?'Allow control and captures':'Connected'
+  const detail=waiting?'Reconnecting…':!assistant.enabled?'Off':!paired?'Ready to pair':!full?'Limited access':'Connected'
   const hint=waiting?'Start the same assistant. If it reports no saved pairing, open settings and choose Renew pairing and copy.':
-    'In Settings, enable MCP and copy the one-time pairing instructions to a trusted assistant. Allow control and viewport captures. Allow project files for Tripo scans and saving the project.'
+    'Open MCP settings to manage pairing and permissions. Copy LLM instructions enables all three permissions in this browser.'
   return <button type="button" className="hw-provider-link hw-pair" onClick={()=>settings('mcp')}
     title={hint}>
     <Link2 size={16}/>
-    <span><strong>MCP<em data-ready={ready}>{detail}<ChevronRight size={12}/></em></strong>
-      <small>{ready?'Chats and images accessible.':waiting?'Open settings to reconnect or renew.':'Pair to share chats and images.'}</small></span>
+    <span><strong>MCP<em data-ready={paired&&full}>{detail}<ChevronRight size={12}/></em></strong>
+      <small>{!full?'Copy enables control, captures and project files.':paired?'Chats and images accessible.':
+        waiting?'Open settings to reconnect or renew.':'Pair to share chats and images.'}</small></span>
   </button>
 }
 
@@ -63,12 +64,17 @@ export function Setup({state,act,assistant,handoff,onSettings,notify,allowGenera
     assistant.changes.addEventListener('change',update)
     return ()=>assistant.changes.removeEventListener('change',update)
   },[assistant])
-  const pairing=assistant.enabled&&!assistant.linked&&!assistant.paired
+  const pairing=!assistant.linked&&!assistant.paired
   const keys=useKeys()
   const [pending,setPending]=useState(false)
+  const [copying,setCopying]=useState(false)
   const manual=useRef(null)
   const request=useRef(null)
-  useEffect(()=>()=>request.current?.abort(),[state.id])
+  const copyRequest=useRef(null)
+  useEffect(()=>()=>{
+    request.current?.abort()
+    copyRequest.current?.abort()
+  },[state.id])
   async function toggle(id,enabled){
     if(enabled){
       const controller=new AbortController()
@@ -88,18 +94,34 @@ export function Setup({state,act,assistant,handoff,onSettings,notify,allowGenera
     notify('Instructions copied. Paste them into your trusted local assistant to start or resume the build.')
   }
   async function copy(){
-    let text
-    try{text=await handoff.text()}catch(error){return notify(error.message)}
+    const controller=new AbortController()
+    copyRequest.current=controller
+    const {signal}=controller
+    setCopying(true)
     try{
-      await navigator.clipboard.writeText(text)
+      if(!assistant.enabled){
+        const launcher=await mcpLauncher(signal)
+        if(signal.aborted)return
+        assistant.enable(true,launcher,{capture:true,files:true})
+      }
+      for(const scope of ['control','capture','files'])
+        if(!assistant[scope])assistant.setPermission(scope,true)
+      const text=await handoff.text()
+      if(signal.aborted)return
+      try{
+        await navigator.clipboard.writeText(text)
+      }catch{
+        if(signal.aborted||!manual.current)return
+        const area=manual.current.querySelector('textarea')
+        area.value=text
+        manual.current.showModal()
+        area.select()
+        return
+      }
       copied()
-    }catch{
-      if(!manual.current)return
-      const area=manual.current.querySelector('textarea')
-      area.value=text
-      manual.current.showModal()
-      area.select()
-    }
+    }catch(error){
+      if(!signal.aborted)notify(error.message)
+    }finally{setCopying(false)}
   }
   return <section className="hw-setup" aria-label="Wizard integrations">
     <Provider id="gemini" name="Nano Banana" icon={Images} keys={keys} settings={onSettings}
@@ -112,10 +134,10 @@ export function Setup({state,act,assistant,handoff,onSettings,notify,allowGenera
     </Provider>
     <Pairing assistant={assistant} settings={onSettings}/>
     <button type="button" className="hw-copy" onClick={copy} aria-label="Copy LLM instructions"
+      disabled={copying} aria-busy={copying}
       aria-describedby={pairing?'hw-pair-code':undefined}
       data-next={state.started&&!state.instructionsCopied&&state.nodes.ideation.status==='ready'}
-      title={pairing?'Includes your one-time pairing code. Paste only into a trusted local assistant.':
-        'Share this wizard’s chats and images with your trusted local assistant.'}>
+      title="Enables MCP with editor control, viewport captures and project files. Shares wizard chats and images. Paste only into a trusted local assistant.">
       <Copy size={14}/><span>Copy LLM instructions
         {pairing&&<small id="hw-pair-code">Includes one-time MCP code</small>}</span>
     </button>

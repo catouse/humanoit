@@ -2,11 +2,11 @@ import {Quaternion} from 'three'
 
 const sides=['left','right']
 const stride=100,fps=24,opening=5,maxClearance=Math.fround(.016)
-// The optional private package supplies the duration when selected.
+// The standing study supplies the duration when selected.
 export const footsie={label:'Footsie · Standing',frames:0,fps,length:0,body:true,footsie:true,planted:true}
 
 function check(ok){
-  if(!ok)throw Error('Invalid Footsie barefoot loop. Check the Footsie 2 package in Settings → Integrations → Packages.')
+  if(!ok)throw Error('Invalid Footsie barefoot loop. Reopen the standing study to retry.')
 }
 
 // The original barefoot edit and its extension share a 5 s opening.
@@ -23,8 +23,8 @@ export function footsieTrack(meta,bytes,idle,fit,support){
     const [type,start,n]=meta[side]??[]
     check(type==='f4'&&n===frames*stride&&Number.isInteger(start)&&start>=0&&start%4===0&&start+n*4<=bytes.byteLength)
     const data=new Float32Array(bytes,start,n),joints=fit[side]?.joints
-    check(data.every(Number.isFinite)&&joints?.length>=9)
-    const arm=[0,1,2].map(i=>joints[6+i]-joints[3+i])
+    check(data.every(Number.isFinite)&&(fit[side]?.arm?.length===3||joints?.length>=9))
+    const arm=fit[side].arm??[0,1,2].map(i=>joints[6+i]-joints[3+i])
     check(Math.hypot(...arm)>.04&&Math.hypot(...arm)<.3)
     for(let j=0;j<stride;j++)check(data[j]===data[n-stride+j])
     for(let i=0;i<n;i+=stride){

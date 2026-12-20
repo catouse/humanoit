@@ -144,20 +144,45 @@ function donate(origin,amount,Origin=origin){
 }
 
 test('standalone donation form refuses invalid amounts and off-site submissions',async t=>{
+  const logs=[]
+  t.mock.method(console,'info',(...args)=>logs.push(args))
   const {origin,calls}=await fixture(t)
   const page=await fetch(origin+'/donate?source=github')
   assert.match(await page.text(),/name="amount"/)
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/)
   assert.equal(calls.length,0)
   assert.equal((await donate(origin,'1000','https://other.invalid')).status,403)
-  for(const invalid of ['','0','0.49','1.005','1,000','-20','1e3','1000000','<script>'])
+  const cases=[
+    ['','empty'],['0','zero'],['0.49','below_minimum'],['1.005','ambiguous_separator'],
+    ['1,000','ambiguous_separator'],['-20','negative'],['1e3','invalid_format'],
+    ['1000000','above_maximum'],['<script>','invalid_format'],['€25','currency_symbol'],
+    ['0.001','extra_fraction_digits'],['1,23,4','multiple_separators']
+  ]
+  for(const [invalid] of cases)
     assert.equal((await donate(origin,invalid)).status,400)
   assert.equal(calls.length,0)
+  assert.deepEqual(logs,cases.map(([,reason])=>[JSON.stringify({event:'donation_form_rejected',reason})]))
+})
+
+test('donation diagnostics omit form contents and distinguish malformed requests from valid checkouts',async t=>{
+  const logs=[]
+  t.mock.method(console,'info',(...args)=>logs.push(args))
+  const {origin,calls}=await fixture(t)
+  for(const raw of ['note=private','amount=42&amount=23','amount='+'x'.repeat(4096)]){
+    const response=await fetch(origin+'/donate',{method:'POST',headers:{Origin:origin},body:new URLSearchParams(raw)})
+    assert.equal(response.status,400)
+  }
+  assert.equal((await donate(origin,'0.50')).status,303)
+  assert.equal(calls.length,1)
+  assert.deepEqual(logs,['missing_amount','duplicate_amount','invalid_request'].map(reason=>
+    [JSON.stringify({event:'donation_form_rejected',reason})]))
 })
 
 test('standalone donation form accepts exact USD amounts and redirects only to Stripe',async t=>{
   const {origin,calls}=await fixture(t)
-  for(const [amount,cents] of [['1000','100000'],['.50','50'],['23,09','2309'],['999999.99','99999999']]){
+  for(const [amount,cents] of [['1000','100000'],['.50','50'],['23,09','2309'],['999999.99','99999999'],
+    ['$5','500'],[' 5 $ ','500'],['USD 5,5','550'],['5.','500'],['5,','500'],['5 usd','500'],
+    ['$1,234.56','123456'],['1.234,56 $','123456']]){
     const result=await donate(origin,amount)
     assert.equal(result.status,303)
     assert.equal(result.headers.get('location'),checkoutURL)
@@ -176,4 +201,36 @@ test('standalone donation page stays disabled without a Stripe key',async t=>{
   const page=await fetch(origin+'/donate')
   assert.equal(page.status,503)
   assert.doesNotMatch(await page.text(),/<form/)
+})
+
+test('donation form handles spaces and never quietly multiplies a decimal by a thousand',async t=>{
+  const {origin,calls}=await fixture(t)
+  t.mock.method(console,'info',()=>{})
+  for(const value of ['5.000','2,500','0,005','-5$','5$5','$$5','5.1234','1,00.99','1 00']){
+    const response=await donate(origin,value)
+    assert.equal(response.status,400,value)
+    const html=await response.text()
+    assert.ok(html.includes('value="'+value+'"'))
+    if(value==='2,500')assert.match(html,/2500/)
+  }
+  assert.equal(calls.length,0)
+  for(const [value,cents] of [['1 200,00','120000'],['1\u202f200.25','120025'],['$,50','50']]){
+    assert.equal((await donate(origin,value)).status,303)
+    assert.equal(calls.shift().body.get('line_items[0][price_data][unit_amount]'),cents)
+  }
+})
+
+test('donation errors explain the correction, escape the input and preserve it on Stripe failure',async t=>{
+  const {origin}=await fixture(t,{request:async()=>Response.error()})
+  t.mock.method(console,'info',()=>{})
+  const invalid=await donate(origin,'"><script>evil()</script>&')
+  const html=await invalid.text()
+  assert.doesNotMatch(html,/<script>evil/)
+  assert.match(html,/&quot;&gt;&lt;script&gt;/)
+  assert.match(invalid.headers.get('content-security-policy'),/script-src 'sha256-/)
+  const low=await donate(origin,'$0.40')
+  assert.match(await low.text(),/at least \$0\.50/)
+  const rejected=await donate(origin,'5,50$')
+  assert.equal(rejected.status,502)
+  assert.match(await rejected.text(),/value="5,50\$"/)
 })

@@ -116,3 +116,21 @@ test('The rig has 51 distinct poses without mouthClose and rejects incompatible 
  assert.ok(!poses.some(p=>p.name==='mouthClose'))
  assert.throws(()=>decodeShapes(new Uint8Array(88)),/Incompatible/)
 })
+
+test('browser rig rebuilds from the saved identity without body or face DNA attachments',async()=>{
+ for(const mode of ['joints','shapes']){
+   const s=project('asian')
+   if(mode==='shapes')s.attachments.rigShapes={id:'b'.repeat(64),bytes:11204410,name:'expressions.ark.gz'}
+   s.rig={version:2,mode}
+   s.rig.signature=await rigSignature(s)
+   const restored=normalizeProject(JSON.parse(JSON.stringify(s)))
+   const reads=[]
+   await checkRig(restored,id=>{reads.push(id);return read(id)})
+   assert.deepEqual(reads,mode==='shapes'?['b'.repeat(64)]:[])
+   const wrong=structuredClone(restored)
+   wrong.rig.version=1
+   await assert.rejects(checkRig(wrong,read),/attachment/)
+   restored.head.values.faceWidth=24
+   await assert.rejects(checkRig(restored,read),/different neutral shape/)
+ }
+})

@@ -75,8 +75,9 @@ export function recordVisit(origin){
 }
 
 // Resolve optional thumbnail URLs only after the workspace has mounted its package reader.
+import {migratedURL} from '../character/compatibility.js'
 export const presetThumbnail=(id,engine)=>engine==='epic'?
-  bodyPreset(id)?.thumb??presetPreview('epic-'+id):'./thumbs/'+engine+'-'+id+'.jpg'
+  bodyPreset(id)?.thumb??(id==='asian'?migratedURL('petite.jpg'):null)??presetPreview('epic-'+id):'./thumbs/'+engine+'-'+id+'.jpg'
 const templates=()=>Object.keys(engines).flatMap(engine=>presetsFor(engine).map(preset=>({
   engine,preset,name:names[preset],thumb:presetThumbnail(preset,engine),
   path:engines[engine]+(engine==='epic'?' · Full character':' · Body and pose')
@@ -86,7 +87,7 @@ export async function catalog(source='recent'){
   const browser=async()=>(await listProjects()).map(({state,id,thumb,updated})=>({
     id,name:state.name,thumb,updated,path:'Saved in this browser'
   }))
-  if(source==='browser')return browser()
+  if(source==='browser'||import.meta.env?.MODE==='petite')return browser()
   const {id:folderId,folder}=projectStore
   const rows=(await projectStore.list()).map(row=>({...row,folderId,path:folder+row.file}))
   rows.push(...await browser().catch(()=>[]))

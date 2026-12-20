@@ -21,7 +21,7 @@ import * as T from 'three'
 import {smooth} from '../math/mesh.js'
 import {defaults,featureMasks,complexionUniforms,dermisGLSL} from '../portrait/complexion.js'
 import {acquireMicro} from '../skin/micro.js'
-import {acquireBodyDetail,bodyDetailGLSL,bodyTextureSlot} from '../skin/body-detail.js'
+import {proceduralDetail,acquireBodyDetail,bodyDetailGLSL,bodyTextureSlot} from '../skin/body-detail.js'
 import {skinDefaults} from '../skin/parameters.js'
 import {librarySlot} from '../skin/library.js'
 import {skinGLSL,skinMaterial,opticsAttribute} from '../skin/material.js'
@@ -69,9 +69,11 @@ varying vec2 vCut;
 varying vec3 vForm;
 varying vec3 vPigment;
 varying vec4 vShade;
+uniform bool nativeTiles;
 ${footSkinGLSL}
 ${handSkinGLSL}
 #ifdef STUDIO_PREVIEW
+uniform float studioOpacity;
 uniform vec3 studioClayTint;
 uniform float studioClayRoughness;
 float studioCut(){
@@ -110,7 +112,7 @@ struct SurfaceInfo {
 // The recessed mouth has two islands in the head tile. Work in
 // neutral space so lip movement cannot drag a shadow over the face.
 float cheekLining(vec3 p){
- if(momentum||vTileUV.x>=.5||abs(vTileUV.x-.25)<.11||vTileUV.y<=.84)return 0.;
+ if(momentum||vTileUV.x>=.5||(nativeTiles?vOptics.z<.5:(abs(vTileUV.x-.25)<.11||vTileUV.y<=.84)))return 0.;
  float deep=1.-smoothstep(.101,.113,p.z);
  float height=1.-smoothstep(.025,.039,abs(p.y-1.535));
  float width=1.-smoothstep(.039,.046,abs(p.x));
@@ -128,7 +130,11 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  cavity=mix(cavity,1.,bounce);
  SkinSample tissue=sampleSkin(p,skinColor*vPigment);
  CustomChannels mapped=applyMaps(tissue.pigment,tissue.rough,cavity,shade);
- customDetail(tissue.pigment,cavity,mapped);
+ // New chest layers fade along the base of the neck in neutral metres.
+ // Migrated layers carry their original coverage on the new face tile.
+ float collar=nativeTiles?1.-smoothstep(1.38,1.46,y):clamp(((1.-vTileUV.y)/.985-.9)*10.,0.,1.);
+ if(collarLayer>=0.&&customBlend>0.)collar=texture(customLayers,vec3(vTileUV.x*2.,1.-vTileUV.y,collarLayer)).a;
+ customDetail(tissue.pigment,cavity,mapped,collar);
  MakeupSample paint=applyMakeup(tissue.pigment,tissue.rough,cavity);
  materialInstance(tissue,paint);
  float footRecess;
@@ -145,10 +151,9 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  float fibres=0.,speck=0.;
  float suit,seam,stocking=0.;
  vec3 fabric;
- // Show clothing controls actual garments. The same neutral Studio
- // surface remains wherever a fitted mesh does not replace it.
  #ifdef STUDIO_PREVIEW
-   suit=aaPositive(studioCut());
+   // Fade the material mask once, before color, relief and lighting diverge.
+   suit=aaPositive(studioCut())*studioOpacity;
    seam=0.;
    fabric=studioFabric;
  #else
@@ -175,9 +180,10 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
    skin=mix(skin,sock,stocking);
    seam+=(welt*.68+rib*.46)*stocking;
  }
- customFabric(fabric,mapped,suit);
+ customFabric(fabric,mapped,suit,collar);
+ if(generatedRelief)nativeBodyRelief(p,suit,stocking,tissue.relief.slope,cavity);
  #ifdef STUDIO_PREVIEW
-   bodyRelief(p,suit,stocking,mapped,cavity);
+   else bodyRelief(p,suit,stocking,mapped,cavity);
  #endif
  vec3 base=mix(skin,fabric*(1.+.04*fibres+.09*speck),suit);
  base=mix(base,mix(vec3(.48,.477,.485),vec3(.316,.32,.345),suit),clayMode);
@@ -215,7 +221,7 @@ export async function createSurface(body,{studio=false}={}){
   const overrides=createOverrides(),makeup=makeupMaterial(),slots=slotSurface()
   const uniforms={
     ...slots.uniforms,
-    studioFabric:{value:new T.Color()},animePreview:{value:false},...animeUniforms(),
+    studioFabric:{value:new T.Color()},studioOpacity:{value:1},animePreview:{value:false},...animeUniforms(),
     animeHead:{value:false},animeViewToHead:{value:new T.Matrix4()},animeJawOpen:{value:0},
     studioClayTint:{value:new T.Color()},studioClayRoughness:{value:.63},
     ...overrides.uniforms,...makeup.uniforms,...complexion.uniforms,...skin.uniforms,skinRenderFlags:{value:new T.Vector2(1,1)},
@@ -258,8 +264,11 @@ export async function createSurface(body,{studio=false}={}){
       ao[4*i+1]=bytes[2*i+1]/255
     }
   }
-  const [micro,detail]=await Promise.all([acquireMicro(),
+  const [micro,installedDetail]=await Promise.all([acquireMicro(),
     studio&&body.engine==='epic'?acquireBodyDetail():null])
+  const detail=installedDetail??(studio&&body.blocks?proceduralDetail():null)
+  uniforms.nativeTiles={value:!!body.nativeOnly}
+  uniforms.generatedRelief={value:!!detail?.procedural}
   uniforms.bodyDetailMap={value:detail?.texture??null}
   uniforms.bodyDefinition={value:0}
   const bodyMaps=detail&&bodyTextureSlot(detail,uniforms.bodyDetailMap,message=>{
@@ -282,6 +291,11 @@ export async function createSurface(body,{studio=false}={}){
     form:new T.BufferAttribute(body.anchor,3),cut:new T.BufferAttribute(garmentField(body),2),
     pigment,shade:new T.BufferAttribute(ao,4)
   }
+  if(body.lining){
+    const extended=new T.BufferAttribute(new Float32Array(n*3),3)
+    for(let i=0;i<n;i++)extended.setXY(i,optics.getX(i),optics.getY(i))
+    attributes.optics=extended
+  }
   if(studio)attributes.animeGuide=new T.BufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
   const sourceCut=attributes.cut.array
   let portraitCut
@@ -302,13 +316,13 @@ export async function createSurface(body,{studio=false}={}){
   uniforms.nailTransmission={value:nailTransmission(attributes.shade)}
   const attrs=`
     attribute vec3 form,pigment,lipBand;
-    varying vec2 vTileUV;
+    varying vec2 vTileUV,vNativeUV;
     varying vec3 vLipBand;
-    attribute vec2 optics;
+    attribute vec3 optics;
     attribute vec4 shade;
     attribute vec4 footRelief;
     varying vec4 vFootRelief;
-    centroid varying vec2 vOptics;
+    centroid varying vec3 vOptics;
     attribute vec2 cut;
     attribute vec4 features,footField,footVein,footStyle;
     varying vec4 vFootField,vFootVein,vFootStyle;
@@ -316,7 +330,14 @@ export async function createSurface(body,{studio=false}={}){
     varying vec2 vCut;
     varying vec3 vForm,vPigment;
     varying vec4 vShade;`
-  const assign='vTileUV=uv; vLipBand=lipBand; vOptics=optics; vFeatures=features; vCut=cut; vForm=form; vPigment=pigment; vShade=shade; vFootRelief=footRelief; vFootField=footField; vFootVein=footVein; vFootStyle=footStyle;'
+  // Source materials and their tangent derivatives always use their authored
+  // coordinates. UV baking already supplies these in the export UV channel.
+  const useTiles=studio&&!!body.tileUV
+  if(useTiles){
+    material.defines.HUMANOIT_TILES=1
+    material.defaultAttributeValues={...material.defaultAttributeValues,tileUV:[0,0]}
+  }
+  const assign='vNativeUV=uv; vTileUV=uv; vLipBand=lipBand; vOptics=optics; vFeatures=features; vCut=cut; vForm=form; vPigment=pigment; vShade=shade; vFootRelief=footRelief; vFootField=footField; vFootVein=footVein; vFootStyle=footStyle;'
   const shadows=jewelryShadows(material)
   const keyDisk=keyDiskReceiver(material)
   material.onBeforeCompile=shader=>{
@@ -324,8 +345,10 @@ export async function createSurface(body,{studio=false}={}){
     Object.assign(shader.uniforms,uniforms)
     const varying=studio?'varying vec4 vAnimeGuide;\n':''
     const guide=studio?'vAnimeGuide=vec4(normalMatrix*(normal+animeGuide.xyz),animeGuide.w);':''
-    shader.vertexShader=(studio?'attribute vec4 animeGuide;\n':'')+varying+attrs+'\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+assign+guide)
+    const tileAttribute=useTiles?'attribute vec2 tileUV;\n':''
+    const previewAssign=useTiles?assign.replace('vTileUV=uv;', 'vTileUV=tileUV;'):assign
+    shader.vertexShader=tileAttribute+(studio?'attribute vec4 animeGuide;\n':'')+varying+attrs+'\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+previewAssign+guide)
     shader.fragmentShader=varying+(studio?animeLightingGLSL:'')+fabricGLSL+'\n'+shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+diffusionGLSL)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -520,7 +543,7 @@ export async function createSurface(body,{studio=false}={}){
           // materials. Its width is in pixels and follows the cut in pose.
           float cut=studioCut();
           float width=max(.0001,fwidth(cut));
-          float hem=1.-smoothstep(.08,.94,abs(cut)/width);
+          float hem=studioOpacity*(1.-smoothstep(.08,.94,abs(cut)/width));
           if(!(meshTop||meshShorts))outgoingLight*=1.-vec3(.62,.90,.86)*animeDetailInk*hem;
         }
       #endif
@@ -531,8 +554,8 @@ export async function createSurface(body,{studio=false}={}){
   }
   function refreshBaseTint(){
     uniforms.baseTint.value.set(baseColor??uniforms.skinColor.value)
-    // Only the tint blends. The one-piece stays opaque and keeps its fabric shading.
-    uniforms.studioFabric.value.set(studioTint.color).lerp(uniforms.skinColor.value,1-studioTint.opacity/100)
+    uniforms.studioFabric.value.set(studioTint.color)
+    uniforms.studioOpacity.value=studioTint.opacity/100
   }
   function quality(q){
     const flags=currentQuality(q)?.flags

@@ -96,8 +96,9 @@ void footSkin(inout SkinSample s,vec3 p,inout float specular,out float recess){
     cap=smoothstep(163.,204.,ray+max(0.,15.-y)*.76)*digital;
   }
   if(fit>0.&&footLayer>=0.){
-    vec2 uv=vec2(2.*vTileUV.x-1.,vTileUV.y);
-    if(uv.y<1./3.)uv=vec2(.5+3.*(uv.x-.5),2.5*uv.y);
+    vec2 uv=vec2(2.*vNativeUV.x-1.,vNativeUV.y);
+    if(nativeTiles)uv.y=1.-uv.y;
+    else if(uv.y<1./3.)uv=vec2(.5+3.*(uv.x-.5),2.5*uv.y);
     else uv.y=.75+.75*(uv.y-1./3.);
     vec4 local=texture(customLayers,vec3(uv,footLayer))-128./255.;
     // Fade broad cool chroma over the small nail folds, keeping all

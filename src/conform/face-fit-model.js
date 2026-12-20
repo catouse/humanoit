@@ -1,3 +1,4 @@
+import {direct,readComponent} from '../character/direct.js'
 import {readRuntime} from '../epic/package-reader.js'
 import {HEAD,JOINTS,LIDS} from '../head/archive.js'
 
@@ -6,6 +7,7 @@ const digest='b32ac801edd1bcdf9d166d6767b06f7ceab5ee095e2668a2200fef87e9e9979f'
 // The character-rig converter stores the neutral points, observation
 // weights and full precision regional bases in one numerical archive.
 async function load(){
+  if(direct)return readComponent('fitting')
   const packed=await readRuntime('head/conform-v1.bin')
   const raw=globalThis.DecompressionStream?
     await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():

@@ -146,7 +146,7 @@ test('provider errors cannot expose secrets or trigger duplicate billing',async 
 })
 
 test('wizard middleware accepts only the local origin, exact JSON paths and wizard header',async t=>{
-  assert.deepEqual(await capabilities('wizard'),{wizard:{available:true}})
+  assert.deepEqual(await capabilities('wizard'),{wizard:{available:true,api:1}})
   const server=createServer(wizardMiddleware({generate:async()=>({image:front}),poll:async()=>Buffer.alloc(10)}))
   server.listen(0,'127.0.0.1')
   await once(server,'listening')

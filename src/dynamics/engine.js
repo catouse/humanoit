@@ -1,12 +1,14 @@
 import {Quaternion,Vector3,Matrix4} from 'three'
 import {normals} from '../math/mesh.js'
 import {at,clamp,smooth,zone,handContact} from './contact.js'
+import {createPalmContact} from './palm.js'
 import {airToes} from './air-toes.js'
 import {createPressure} from './pressure.js'
 import {plantarBinding} from '../extremities/foot-contact.js'
+import {rollFingerPads} from './finger-roll.js'
 import {createPlantarField,motionPadInputs,padStrength} from './plantar.js'
 
-export const defaults={weight:100,lateral:0,forward:0,gravity:100,softness:100,joints:100,spread:100,
+export const defaults={palm:false,weight:100,lateral:0,forward:0,gravity:100,softness:100,joints:100,spread:100,
   elasticity:100,inertia:65,damping:70,friction:70,feet:100,legs:100,torso:100,arms:100,hands:100,self:true,cuffs:true}
 export function profile(source){
   const out={...defaults}
@@ -67,7 +69,7 @@ export function createDynamics(body,model){
     const heel=at(model.restJoints,l.c),axis=at(model.restJoints,l.ball).sub(heel).normalize()
     l.heel=l.points.filter(i=>v.fromArray(model.restPositions,i*3).sub(heel).dot(axis)<.05)
   }
-  let history,unloaded
+  let history,unloaded,palms
   function reset(){history=null;solvePressure.reset()}
   // Outside the dynamics lab, only apply the worn garment's contact.
   // Editing a cuff must not run leg IK, move the character or change rig data.
@@ -339,6 +341,10 @@ export function createDynamics(body,model){
       }
     }
     const touch=s.self&&s.softness>0?handContact(frame,regions,ids,softness('hands'),pressure):{count:0}
+    if(s.palm&&s.softness>0&&s.hands>0&&s.arms>0){
+      palms??=createPalmContact(body,model,ids,regions)
+      palms(frame,Math.min(softness('hands'),softness('arms')),pressure)
+    }
     for(const [index,leg] of legs.entries()){
       const {compression,load,center,axis,lateral}=leg.state
       const floor=minimum(p,leg.points)
@@ -381,6 +387,7 @@ export function createDynamics(body,model){
       }
       leg.state.contactSamples=area
     }
+    if(s.self&&input?.fingerRoll===true)rollFingerPads(frame,ids,regions,Math.min(softness('hands'),softness('arms')),pressure)
     history=next
     normals(p,triangles,out.normals)
     const {bands,probe}=solvePressure(frame,{...tools,cuff:s.cuffs?tools.cuff:null,

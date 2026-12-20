@@ -20,6 +20,10 @@ flowchart LR
   companion -->|explicit AI requests| services["Google or Tripo"]
 ```
 
+## Editor tools and guides
+
+After pairing, the MCP bridge asks the authenticated tab for a catalog of tools, JSON schemas and guides. The tab validates inputs and outputs and enforces control, capture and project permissions. The bridge forwards commands over the existing connection. No feature code runs from the catalog. When the editor reconnects, the bridge refreshes the catalog and signals the client to refresh its tool and resource lists. Older bridges continue to use their built-in tools. Bundled guides remain available offline and before pairing.
+
 ## Try it locally
 
 1. Run `npm ci` with Node 22.12 or newer. Run `npm run dev`. Open [the local editor](http://localhost:5848/editor) in desktop Chrome or Edge.
@@ -36,9 +40,9 @@ If the first connection fails, check that the assistant called `humanoit_pair` w
 
 ### Build a character with the wizard
 
-1. Choose **Open wizard**. Drop your reference images into **Ideation**, type or dictate a brief, then press **Start**. You can also drop a pose and outfit guide into **Fitting template** on **Preview assets**.
-2. Choose **MCP**. Allow editor control and viewport captures to share the wizard conversation and images with the paired assistant. Project files are needed for scans and saves. Close Settings after pairing.
-3. Choose **Copy LLM instructions** and paste them into your trusted local assistant. If you already copied **Copy pairing and wizard instructions** in Settings, that message includes the build request. The [wizard guide](../skills/humanoit-wizard/SKILL.md) explains how the assistant reads the workflow and reports progress.
+1. Choose **Open wizard**. Drop your reference images into **Ideation**, type or dictate a brief, then press **Start**. **Preview assets** includes a built-in **Fitting template**. Each of the six preview requests sends your approved portrait first and the template second.
+2. Choose **Copy LLM instructions**. This enables MCP and saves all three permissions in this browser, including for an already paired assistant. Editor control allows edits, viewport captures allow access to wizard chats and images, and project file access allows scans and saves. If prompted, connect Companion.
+3. Paste the message into your trusted local assistant. The build request is followed by MCP instructions with a one-time code or the existing reconnect configuration. To manage permissions, open **MCP**. The [wizard guide](../skills/humanoit-wizard/SKILL.md) explains how the assistant reads the workflow and reports progress.
 4. Review the portrait, then the ten fitting views. Enabling Nano Banana allows paid image requests. If Tripo is enabled and the assistant has all three permissions, approving the ten views starts a paid head scan. Both choices persist for this wizard.
 5. Review each finished fit as it arrives. Compare the approved front and profile with the matching fitted views. Each garment has its own **Approve** and **Reject** buttons. You can also preview work in progress. If you want to keep an unfinished version, inspect the exceptions and choose **Accept as shown**. Only you can make this choice. The draft keeps its outstanding issues through the outfit and final result. Review the complete outfit under **Clothing** after approving its pieces. Final fitting waits for Body, Head, Hair and Clothing. The graph and attachments stay in this browser. With project file access, the copied instructions ask the assistant to keep one working copy and save each applied change. If file access is off, use **Save As** to keep a project file.
 
@@ -194,7 +198,7 @@ Open the wizard and read `humanoit://wizard`, `humanoit://fitting`, `humanoit://
 
 When Tripo is enabled, approving ten views starts a paid detailed head scan if a paired assistant has control, captures and project files. It sends the approved bald front and profile. Opening, reloading, reconnecting and polling never start a scan. Inspect `nodes.head.nextStep`, `job`, `summary` and `scanFile` before acting. To resume an interrupted download, send the same `scan` event for Head and the same views. The local receipt identifies the existing task. Leave completed scans in place.
 
-With a stable, unrigged character, pass `wizardId` and the Projects filename to `humanoit_head_overview`. This posts the mesh preview to Head. Mark seven pixels on the frontal image and run `humanoit_fit_head` with `guardMotion` and `refine` enabled. Inspect the fixed sample distances, regional regressions and 101 blink samples plus the other expressions. Apply only a reviewed fit with a valid token. Use `retainHead` with a reason if the measured original is better. Use `fitPortrait` for appearance on the accepted shape. Verify the neck join and expressions on the assembled character. Publish supporting captures in `triptych`, `eyes` and `lips` before completing Head. The [wizard guide](../skills/humanoit-wizard/SKILL.md#lead-with-head-after-approval) covers the sequence and photo-only alternative.
+With a stable, unrigged character, pass `wizardId` and the Projects filename to `humanoit_head_overview`. This posts the mesh preview to Head. Mark seven pixels on the frontal image and run `humanoit_fit_head` with `guardMotion` and `refine` enabled. Inspect the fixed sample distances, regional regressions and 101 blink samples plus the other expressions. Apply only a reviewed fit with a valid token. Use `retainHead` with a reason if the measured original is better. Use `fitPortrait` for appearance on the accepted shape. Verify the neck join and expressions on the assembled character. Publish supporting captures in `triptych`, `eyes` and `lips` before completing Head. The [wizard guide](../skills/humanoit-wizard/SKILL.md#lead-with-head-after-approval) covers the sequence and photo-only alternative. For a complete bald scan request `intensive:true`. Inspect crown, back, masked volume and triangle centers. Check `posture` controls and register the matched pair with `headFrame`. Use `fitPortrait` stage `lip-shape` for form separately from `lips` for color. Require independent critic then lead `headVerdict` PASS on the same Head preview before requesting review. Follow `humanoit://wizard` for the exact fields.
 
 ### Smooth a spot on the face
 

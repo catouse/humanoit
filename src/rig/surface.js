@@ -1,4 +1,4 @@
-import {BufferAttribute,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,Vector3} from 'three'
 import {normals} from '../math/mesh.js'
 import {HEAD} from '../head/archive.js'
 
@@ -31,8 +31,27 @@ export function shapeNormals(g,b,m){
 }
 // Three's default tangent builder yields a zero for degenerate UV triangles.
 // Fall back to an orthogonal frame there to avoid invalid glTF tangents.
-export function portableTangents(g){
+export function portableTangents(g,original){
   if(!g.index||!g.attributes.normal||!g.attributes.uv)return
+  if(original){
+    // A new chart seam is not a tangent seam for the existing normal map.
+    // Average contributions on its authored index set, then copy the frame.
+    const compact=new BufferGeometry()
+    compact.setIndex(new BufferAttribute(original.indices,1))
+    for(const key of ['position','normal','uv']){
+      const attr=g.attributes[key],n=attr.itemSize
+      compact.setAttribute(key,new BufferAttribute(attr.array.subarray(0,n*original.baseIndex.length),n))
+    }
+    portableTangents(compact)
+    const frames=compact.attributes.tangent.array,out=new Float32Array(original.source.length*4)
+    for(let i=0;i<original.source.length;i++){
+      const j=4*original.source[i]
+      for(let k=0;k<4;k++)out[4*i+k]=frames[j+k]
+    }
+    g.setAttribute('tangent',new BufferAttribute(out,4))
+    compact.dispose()
+    return
+  }
   g.computeTangents()
   const t=g.attributes.tangent,n=g.attributes.normal
   const v=new Vector3(),p=new Vector3()

@@ -33,7 +33,7 @@ async function install(id,root,download,progress,signal){
   }finally{await rm(temp,{recursive:true,force:true})}
 }
 
-export function packageHandler({root=modelRoot,pack,source,download=downloadVerified}={}){
+export function packageHandler({root=modelRoot,pack,source,download=downloadVerified,profile}={}){
   const library=libraryStore({root,pack,source,download})
   const busy=new Set()
   let prepared
@@ -74,7 +74,7 @@ export function packageHandler({root=modelRoot,pack,source,download=downloadVeri
         const job=new AbortController()
         res.once('close',()=>job.abort())
         try{
-          const state=await inspectCharacter(pack,root,job.signal,source)
+          const state=await inspectCharacter(pack,root,job.signal,source,profile)
           return json(200,state)
         }
         catch{if(!res.destroyed)return json(500,{error:'Could not verify character files.'});return}
@@ -84,6 +84,8 @@ export function packageHandler({root=modelRoot,pack,source,download=downloadVeri
           try{await model(name);return name}catch{return null}
         }))
         const present=new Set(await availableMountedFiles(pack,root,source))
+        if(profile)for(const key of profile.keys())present.add(key)
+        if(profile?.addons)for(const key of profile.addons.keys())present.add(key)
         // The editor uses this inventory to avoid requesting absent or
         // corrupted optional maps from Companion. Recheck on actual use.
         await Promise.all(textileKeys.filter(key=>present.has(key)).map(async key=>{
@@ -93,8 +95,10 @@ export function packageHandler({root=modelRoot,pack,source,download=downloadVeri
         return json(200,{present:[...present],installed:installed.filter(Boolean)})
       }
       try{
+        const key=req.url.slice(fileRoute('').length)
+        if(!id&&!content&&profile?.has(key))return json(404,{error:'Use the local character runtime.'})
         const bytes=content?await library.get(revision,Number(index)):
-          id?await model(id):await readMountedFile(req.url.slice(fileRoute('').length),pack,root,source)
+          id?await model(id):profile?.addons?.get(key)??await readMountedFile(key,pack,root,source)
         return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length}).end(bytes)
       }catch{return json(404,{error:'Missing or incompatible package file.'})}
     }
@@ -135,7 +139,10 @@ export function packageHandler({root=modelRoot,pack,source,download=downloadVeri
     }finally{busy.delete(job);res.end()}
   }
 }
-export const packageService={
-  name:'humanoit-packages',
-  configureServer(server){server.middlewares.use(packageHandler())}
+export function localPackages(profile){
+  return {
+    name:'humanoit-packages',
+    configureServer(server){server.middlewares.use(packageHandler({profile}))}
+  }
 }
+export const packageService=localPackages()

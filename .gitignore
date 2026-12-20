@@ -123,6 +123,7 @@ leg-widths.json
 *.dng
 *.DNG
 !/public/humanoit.png
+!/public/wizard/fitting-template.png
 !/public/humanoit-favicon.png
 !/public/hair-bust/lime-back.png
 !/public/hair-bust/lime-front.png

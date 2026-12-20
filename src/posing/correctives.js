@@ -2,13 +2,9 @@
 // from the same manifest as the body archive. All distances are in radians.
 import {Quaternion, Euler} from 'three'
 import {balanceShoulders} from './shoulders.js'
-import {gunzipSync} from 'fflate'
-import {drivers,twists,count,packed} from './solver-data.js'
+import {predict} from '../character/student.js'
+import {drivers,twists,count,rows,columns,basis,predictor} from './solver-data.js'
 
-const blob=gunzipSync(Uint8Array.from(atob(packed),c=>c.charCodeAt(0)))
-const rows=new Uint16Array(blob.buffer,blob.byteOffset,count)
-const columns=new Uint16Array(blob.buffer,blob.byteOffset+count*2,count)
-const basis=new Float32Array(blob.buffer,blob.byteOffset+count*4,count*16)
 const setups=Object.entries(twists).map(([j,rules])=>[Number(j),rules])
 // Joint metadata in the matching body DNA specifies quaternion blending.
 // Each sparse rotation column supplies one XYZ vector in radians. Group the
@@ -137,6 +133,7 @@ export function createCorrectives(imported){
   const {rows,columns,linearRows,rotationColumns,solvers}=imported?
     {...imported,...groupColumns(imported.rows,imported.columns),solvers:imported.drivers.map(driverSolver)}:original
   const weights=new Float64Array(215),values=imported?.values??new Float64Array(count)
+  const controls=predictor&&new Float64Array(16)
   const prior=new Float64Array(15).fill(NaN)
   const neutral=new Float32Array(15)
   const invTwist=new Quaternion(),invSwing=new Quaternion(),euler=new Euler(0,0,0,'ZYX')
@@ -156,7 +153,11 @@ export function createCorrectives(imported){
     for(let j=0;j<15;j++)if(globals[j]!==prior[j]){dirty=true;break}
     if(!dirty)return
     prior.set(globals)
-    if(!imported)for(let i=0,k=0;i<count;i++,k+=16){
+    if(!imported&&predictor){
+      controls[0]=1
+      controls.set(globals,1)
+      predict(predictor,controls,values)
+    }else if(!imported)for(let i=0,k=0;i<count;i++,k+=16){
       let value=basis[k]
       for(let j=0;j<15;j++)value+=basis[k+j+1]*globals[j]
       values[i]=value

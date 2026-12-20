@@ -105,6 +105,10 @@ test('the scan overview requires both file and capture grants',async t=>{
   assert.throws(()=>call({capture:true}),/allow project files/)
   assert.throws(()=>call({files:true}),/allow viewport captures/)
   assert.throws(()=>runEditorCommand({},'control','humanoit_fit_head',{overviewId:crypto.randomUUID(),marks}),/allow project files/)
+  const overviewId=crypto.randomUUID()
+  assert.throws(()=>runEditorCommand({},'control','humanoit_fit_head',{overviewId,marks,intensive:true},{files:true}),/allow viewport captures/)
+  assert.throws(()=>runEditorCommand({},'control','humanoit_verify_head',{overviewId},{files:true}),/allow viewport captures/)
+  assert.throws(()=>runEditorCommand({},'control','humanoit_verify_head',{overviewId},{capture:true}),/allow project files/)
   assert.throws(()=>runEditorCommand({},'control','humanoit_apply_head_fit',{fitId:crypto.randomUUID()}),/allow project files/)
 })
 

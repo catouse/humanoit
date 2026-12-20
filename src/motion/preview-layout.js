@@ -41,6 +41,7 @@ function equal(a,b){
   return true
 }
 function sameMesh(a,b){
+  if(a.renderOrder!==b.renderOrder||a.castShadow!==b.castShadow||!equal(a.dyed,b.dyed))return false
   if(a.id!==b.id||!equal(a.tearIds,b.tearIds)||a.count!==b.count||!equal(a.regions,b.regions)||!equal(a.index,b.index)||
      !equal(a.waleIndices,b.waleIndices)||a.groups?.length!==b.groups?.length)return false
   if(a.groups?.some(({start,count,materialIndex},i)=>{
@@ -55,8 +56,11 @@ function sameMesh(a,b){
   }
   // A refit can have the same triangle count but bind to different rest
   // points. Neither the seam nor an opening may slide across a section.
-  return equal(x.ankleRest?.array,y.ankleRest?.array)&&(!a.waleIndices||
-    equal(x.uv?.array,y.uv?.array)&&equal(x.tearSupport?.array,y.tearSupport?.array)&&equal(x.damage?.array,y.damage?.array))
+  // UVs and vertex colours belong to the layout, including non-knit meshes.
+  // Strain changes with each sample and must not split an otherwise stable layout.
+  return equal(x.ankleRest?.array,y.ankleRest?.array)&&equal(x.uv?.array,y.uv?.array)&&
+    equal(x.color?.array,y.color?.array)&&(!a.waleIndices||
+    equal(x.tearSupport?.array,y.tearSupport?.array)&&equal(x.damage?.array,y.damage?.array))
 }
 export function samePreviewLayout(a,b){
   return a===b||equal(a.mask,b.mask)&&equal(a.weights,b.weights)&&

@@ -1,4 +1,5 @@
-import {attr,button,choose,div,h,info,pressed,span,titleRow,toggle,tool} from './ui.js'
+import {directLibrary,readLibraryObject} from '../platform/library-cache.js'
+import {attr,button,choose,div,h,icon,info,pressed,span,titleRow,toggle,tool} from './ui.js'
 import {stateFor} from './runtime.js'
 import {captureFace,useFace,sameFace,presetCards,selectedFace,setFaceIdentity} from './face-recipe.js'
 import {faceCards} from '../head/catalog.js'
@@ -44,6 +45,13 @@ async function portrait(ctx,recipe){
 // Only saving a personal or project face should render the character.
 const faceThumb=id=>'./thumbs/faces/'+id+'.webp'
 const recipes=new Map()
+function resolveFace(item){
+  if(!recipes.has(item.revision))recipes.set(item.revision,packageFace(item).catch(error=>{
+    recipes.delete(item.revision)
+    throw error
+  }))
+  return recipes.get(item.revision)
+}
 async function packageFace(item){
   const bytes=await readLibraryFile(item.keys[0])
   const {thumb,...data}=faceRecipe(item,bytes)
@@ -103,8 +111,15 @@ export function faceLibrary(ctx){
     input.select()
   }
   function apply(row){
-    if(sameFace(ctx.s,row,ctx.faceLight)&&(!row.recommendedFill||activePipeline(ctx.s.look).id===row.recommendedFill))return
-    ctx.task('Applying '+row.name+'…',async()=>{
+    const state=ctx.s
+    if(!row.download&&sameFace(state,row,ctx.faceLight)&&(!row.recommendedFill||activePipeline(state.look).id===row.recommendedFill))return
+    return ctx.task('Applying '+row.name+'…',async()=>{
+      if(row.download){
+        const ready=await resolveFace(row.download)
+        if(state!==ctx.s||!list.isConnected)return
+        Object.assign(row,ready)
+        delete row.download
+      }
       const s=ctx.snapshot()
       useFace(s,row,ctx.faceLight)
       await ctx.replace(s,{fit:false,keep:true})
@@ -145,6 +160,7 @@ export function faceLibrary(ctx){
   function tile({row,project,personal}){
     const pick=attr(button('',()=>apply(row),'','saved-face-pick',row.name),{'aria-label':'Use face · '+row.name})
     if(row.thumb)pick.append(attr(h('img'),{alt:'',src:row.thumb,draggable:false}))
+    else if(row.download)pick.append(span('library-face-icon',icon('ScanFace',30)))
     pick.append(span('',row.name))
     if(!project&&!personal)return div('saved-face',pick)
     const menu=tool('Ellipsis','Face options · '+row.name,()=>ctx.showMenu(menu,[
@@ -170,17 +186,26 @@ export function faceLibrary(ctx){
   fill()
   listFaces().then(items=>{if(list.isConnected){personal=items;fill()}}).catch(e=>ctx.error(e))
   for(const item of [...facePackages,...localFacePackages])(async()=>{
+    if(directLibrary&&item.distributable&&!recipes.has(item.revision)){
+      const row={name:item.title,download:item,thumb:item.preview?null:faceThumb(item.id)}
+      packages.push(row)
+      fill()
+      if(item.preview){
+        const bytes=await readLibraryObject(item.preview,'').catch(()=>null)
+        if(bytes&&list.isConnected&&row.download){
+          row.thumb='data:image/jpeg;base64,'+btoa(String.fromCharCode(...new Uint8Array(bytes)))
+          fill()
+        }
+      }
+      return
+    }
     if(!await installed(item)){
       recipes.delete(item.revision)
       if(item.distributable&&list.isConnected)offers.append(button(item.title+' · Packages',()=>ctx.preferences('packages'),'Download','secondary fill'))
       return
     }
     if(!list.isConnected)return
-    if(!recipes.has(item.revision))recipes.set(item.revision,packageFace(item).catch(error=>{
-      recipes.delete(item.revision)
-      throw error
-    }))
-    const row=await recipes.get(item.revision)
+    const row=await resolveFace(item)
     if(!list.isConnected)return
     packages.push(row)
     fill()

@@ -47,7 +47,12 @@ async function setup(t,editor='https://editor.test'){
       return popup
     }
     window.fetch=async(url,{headers,method='GET'}={})=>{
-      if(url==='/companion/manifest.json')return new Response(null,{status:404})
+      if(url==='/companion/manifest.json'){
+        if(!window.release)return new Response(null,{status:404})
+        window.manifests=(window.manifests||0)+1
+        return Response.json({protocol:1,downloads:[{platform:'cli',arch:'any',size:100,
+          file:'humanoit-companion-cli-'+release.slice(0,16)+'.zip',sha256:release}]})
+      }
       const {origin,pathname,searchParams}=new URL(url)
       if(origin!=='http://127.0.0.1:5868')throw Error('Unexpected destination')
       const authorized=headers.get('Authorization')==='Bearer '+approved
@@ -60,10 +65,16 @@ async function setup(t,editor='https://editor.test'){
       if(window.mode==='401')return new Response(null,{status:401})
       if(pathname==='/v1/status'){
         const paired=authorized&&window.mode!=='restarted'
-        const capabilities={[searchParams.get('feature')]:{available:true}}
+        const key=searchParams.get('feature')
+        const capabilities={[key]:{available:true,...window.features?.[key]}}
         return Response.json({service:'humanoit-companion',protocol:1,supportsRemember:window.mode!=='legacy',paired,capabilities:paired?capabilities:{}})
       }
       if(!authorized)throw Error('Unapproved request')
+      if(pathname==='/v1/update'){
+        if(headers.get('X-Humanoit')!==window.release)throw Error('Unverified release')
+        window.features={packages:{updates:'local',release:release.slice(0,16),api:1,security:1},wizard:{api:1}}
+        return Response.json({release:release.slice(0,16)})
+      }
       return Response.json({present:['Runtime/epic/form-v1.bin']})
     }
     window.saved=async()=>{
@@ -107,6 +118,59 @@ async function setup(t,editor='https://editor.test'){
   }
   return {page,permission,load,pair,errors}
 }
+
+if(process.env.COMPANION_BROWSER==='1')test('workspace ignores different ZIPs and updates only an incompatible capability on demand',async t=>{
+  const {page,load,pair,errors}=await setup(t,'http://localhost:5848')
+  await load()
+  await pair()
+  await page.evaluate(()=>{
+    window.release='b'.repeat(64)
+    window.features={packages:{updates:'local',release:'a'.repeat(16)},wizard:{api:0}}
+  })
+  await page.evaluate(()=>client.checkNative(new AbortController().signal,['packages']))
+  await page.evaluate(()=>files(()=>{}))
+  assert.equal(await page.evaluate(()=>window.manifests||0),0)
+  assert.equal(await page.evaluate(()=>client.ensure('wizard',{interactive:false})),false)
+  assert.equal(await page.evaluate(()=>requests().filter(r=>r.method==='POST').length),0)
+  assert.equal(await page.evaluate(()=>client.ensure('wizard')),true)
+  assert.equal(await page.evaluate(()=>requests().filter(r=>r.pathname==='/v1/update').length),1)
+  assert.equal(await page.evaluate(()=>client.services.packages.release),'b'.repeat(16))
+  await page.evaluate(()=>{
+    window.release='c'.repeat(64)
+    features.packages.security=0
+    return client.checkNative(new AbortController().signal,['packages'])
+  })
+  await page.evaluate(()=>files(()=>{}))
+  assert.equal(await page.evaluate(()=>requests().filter(r=>r.pathname==='/v1/update').length),2)
+  assert.deepEqual(errors,[])
+})
+
+if(process.env.COMPANION_BROWSER==='1')test('wizard jobs recheck Companion after reload without prompting or replaying',async t=>{
+  const {page,load,pair,errors}=await setup(t,'http://localhost:5848')
+  const ready=()=>page.evaluate(()=>client.ensure('wizard',{interactive:false}))
+  const posts=()=>page.evaluate(()=>requests().filter(r=>r.method==='POST'))
+  await load()
+  assert.equal(await ready(),false)
+  await pair()
+  assert.equal(await page.evaluate(()=>client.ensure('wizard')),true)
+  await load()
+  assert.equal(await page.evaluate(()=>client.ensure('mcp',{interactive:false})),true)
+  assert.equal(await page.evaluate(()=>client.enabled('wizard')),false)
+  assert.equal(await ready(),true)
+  assert.deepEqual(await posts(),[])
+  assert.ok(await page.evaluate(async()=>(await client.request('wizard','/api/humanoit/wizard/generate',{method:'POST'})).ok))
+  await page.evaluate(()=>{window.mode='offline';return client.ensure('mcp',{interactive:false})})
+  assert.equal(await page.evaluate(()=>client.enabled('wizard')),false)
+  await page.evaluate(()=>{window.mode='online'})
+  assert.equal(await ready(),true)
+  await load()
+  await page.evaluate(()=>{window.mode='401'})
+  assert.equal(await ready(),false)
+  assert.equal(await page.evaluate(()=>saved()),null)
+  assert.equal(await page.evaluate(()=>window.popups||0),0)
+  assert.deepEqual(await posts(),[{pathname:'/api/humanoit/wizard/generate',method:'POST',authorized:true}])
+  assert.deepEqual(errors,[])
+})
 
 if(process.env.COMPANION_BROWSER==='1')test('local previews and browsers without device permission queries can still pair',async t=>{
   for(const origin of ['http://localhost:5848','https://editor.test']){

@@ -7,12 +7,15 @@ import {managed} from './package-catalog.mjs'
 import {readPackFile,readMountedFile,readMountedModel} from './package-store.mjs'
 
 const bodyKey='Runtime/epic/form-v1.bin'
-export async function inspectCharacter(pack,root,signal,source){
+export async function inspectCharacter(pack,root,signal,source,profile){
   const present=[]
   // Bound peak memory. No scripts, interpreters or network on a status check.
   for(const key of generatedKeys.keys()){
     signal?.throwIfAborted()
-    try{await readMountedFile(key,pack,root);present.push(key)}catch{}
+    try{
+      if(!profile?.has(key))await readMountedFile(key,pack,root)
+      present.push(key)
+    }catch{}
   }
   const installed=[]
   for(const id of Object.keys(managed)){

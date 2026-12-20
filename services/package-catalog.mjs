@@ -81,7 +81,7 @@ export function supportsPackageRoute(path,service){
 export function inventory(present){
   const found=new Set(present)
   return Object.fromEntries(Object.keys(groups).map(id=>{
-    const list=id==='character'?requiredKeys:entries.filter(([,record])=>record.group===id).map(([key])=>key)
+    const list=id==='character'?requiredKeys:groups[id].keys??entries.filter(([,record])=>record.group===id).map(([key])=>key)
     const missing=list.filter(key=>!found.has(key))
     return [id,{count:list.length,bytes:list.reduce((n,key)=>n+files[key].bytes,0),missing}]
   }))

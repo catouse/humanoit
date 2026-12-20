@@ -3,7 +3,7 @@
 // The primary DNA files retain the complete original weight tables.
 import {Matrix3,Matrix4,Vector3} from 'three'
 import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.js'
-import {poseRaw,poses} from './morphs.js'
+import {poseRaw,mappedPoses} from './morphs.js'
 
 const limit=24
 // Minimise w'Gw subject to sum(w)=1, w>=0 and support size <=4.
@@ -59,7 +59,7 @@ function vertices(m,space){
 }
 export async function reduceWeights(rig,b,m,settings,options={}){
   const {progress,lambda=1,fit=0.85,metric}=options
-  const raw=poses.map(entry=>poseRaw(b.head.rawControls,entry.channels))
+  const raw=mappedPoses(b.head).map(entry=>poseRaw(b.head.rawControls,entry.channels))
   const count=raw.length,dim=3*count,stride=12*count
   const pose=b.head.previewPose(settings),neutral=pose(new Float32Array(263)),target=new Float32Array(neutral.length)
   const ref=new Float32Array(neutral.length*count),posesWorld=new Float32Array(rig.bones.length*stride)

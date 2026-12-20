@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {privateDirectory} from './character-download.mjs'
 import {readVerified,readMountedFile,validate} from './package-store.mjs'
-import {contentItems,manifestRecord,contentManifest,contentOrigin} from './content-catalog.mjs'
+import {contentItems,localFeet,manifestRecord,contentManifest,contentOrigin} from './content-catalog.mjs'
 
 // Only raw bytes are installable. The server never supplies a pathname,
 // executable recipe, redirect target or archive to extract.
@@ -25,7 +25,8 @@ function parse(bytes){
 }
 
 export function libraryStore({pack,root,source,download}){
-  const known=revision=>contentItems.find(item=>item.revision===revision)
+  const revisions=[...contentItems,...localFeet]
+  const known=revision=>revisions.find(item=>item.revision===revision)
   const read=record=>readVerified(root,join('Library',record.sha256),record)
   async function manifest(revision){
     const record=manifestRecord(revision)
@@ -37,7 +38,11 @@ export function libraryStore({pack,root,source,download}){
     if(!Number.isSafeInteger(index)||!record)throw Error('Unknown library file.')
     const key=known(revision)?.keys[index]
     // Companions released before this item know only its verified manifest.
-    return key?readMountedFile(key,pack,root,source):read(record)
+    if(!key)return read(record)
+    const bytes=await readMountedFile(key,pack,root,source)
+    // A local authoring pack can contain an earlier loop of the same size.
+    // A public revision must always serve the exact bytes in its manifest.
+    return known(revision).distributable?validate(bytes,record):bytes
   }
   async function get(revision,index){
     return readFile(revision,await manifest(revision),index)

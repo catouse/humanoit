@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Bone,Group,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Mesh,SkinnedMesh,Skeleton,Vector3} from 'three'
-import {reduceGameRig} from '../../src/rig/game.js'
+import {gameRigProfiles,reduceGameRig} from '../../src/rig/game.js'
 
-function fixture(){
+function fixture({twists=false}={}){
   const root=new Group(),out=new Group(),bones=[]
   out.add(root)
   out.userData.ultrahuman={shapes:51}
@@ -25,10 +25,19 @@ function fixture(){
   const stud=new Mesh()
   teeth.add(stud)
   for(const s of ['l','r']){
-    const hand=['clavicle','upperarm','lowerarm','hand'].reduce((p,n)=>add(p,n+'_'+s),spine)
+    const clav=add(spine,'clavicle_'+s)
+    const upper=add(clav,'upperarm_'+s)
+    if(twists)add(upper,'upperarm_twist_01_'+s)
+    const lower=add(upper,'lowerarm_'+s)
+    if(twists)add(lower,'lowerarm_twist_01_'+s)
+    const hand=add(lower,'hand_'+s)
     for(const digit of ['thumb','index','middle','ring','pinky'])
       [1,2,3].reduce((p,n)=>add(p,digit+'_0'+n+'_'+s),hand)
-    ;['thigh','calf','foot','ball'].reduce((p,n)=>add(p,n+'_'+s),hips)
+    const thigh=add(hips,'thigh_'+s)
+    if(twists)add(thigh,'thigh_twist_01_'+s)
+    const calf=add(thigh,'calf_'+s)
+    if(twists)add(calf,'calf_twist_01_'+s)
+    add(add(calf,'foot_'+s),'ball_'+s)
   }
   out.updateMatrixWorld(true)
   const skin=new BufferGeometry()
@@ -65,9 +74,29 @@ test('reduction preserves the bind pose, expression targets and rigid attachment
 })
 test('missing joints or invalid influences stop game export',()=>{
   const {out,rig,skin}=fixture()
+  assert.throws(()=>reduceGameRig(out,rig,{profile:'unknown'}),/Unsupported game rig profile/)
   rig.bones.at(-1).name='bad_joint'
   assert.throws(()=>reduceGameRig(out,rig),/Missing or duplicate/)
   rig.bones.at(-1).name='ball_r'
   skin.attributes.skinIndex.array[0]=999
   assert.throws(()=>reduceGameRig(out,rig),/Invalid game skin/)
+})
+
+test('godot and ue5 profiles export standard joint names and optional twist bones',()=>{
+  for(const [profile,checks] of [
+    ['godot',{naming:'Godot Humanoid',hips:'Hips',chest:'Chest',upperChest:'UpperChest',
+      foot:'LeftFoot',toes:'LeftToes',thumb:'LeftThumbMetacarpal',pinky:'RightLittleDistal',twist:'LeftLowerArmTwist'}],
+    ['ue5',{naming:'UE5 Mannequin',hips:'pelvis',chest:'spine_03',upperChest:'spine_05',
+      foot:'foot_l',toes:'ball_l',thumb:'thumb_01_l',pinky:'pinky_03_r',twist:'lowerarm_twist_01_l'}]
+  ]){
+    const {out,rig}=fixture({twists:true})
+    reduceGameRig(out,rig,{profile,preserveTwists:true})
+    const names=new Set(rig.skeleton.bones.map(b=>b.name))
+    assert.equal(rig.skeleton.bones.length,60)
+    assert.equal(out.userData.ultrahuman.profile,profile)
+    assert.equal(out.userData.ultrahuman.naming,checks.naming)
+    for(const expected of [checks.hips,checks.chest,checks.upperChest,checks.foot,checks.toes,
+      checks.thumb,checks.pinky,checks.twist])assert.ok(names.has(expected),profile+' missing '+expected)
+  }
+  assert.deepEqual(Object.keys(gameRigProfiles),['mixamo','godot','ue5'])
 })

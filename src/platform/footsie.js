@@ -1,3 +1,4 @@
+import {directLibrary,directFile} from './library-cache.js'
 import {footsieKeys,expectedHash} from '../../services/package-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
 import {packFetch,hasPackageFile} from './pack-reader.js'
@@ -21,6 +22,7 @@ export async function footsieBytes(name,{signal}={}){
       signal?.throwIfAborted()
       return new Uint8Array(data).buffer
     }
+    if(directLibrary)return await directFile(key,signal)
     if(hasPackageFile(key)){
       const response=await packFetch(key.slice('Addons'.length),{...local,signal})
       if(response.ok){
@@ -30,6 +32,7 @@ export async function footsieBytes(name,{signal}={}){
     }
   }catch(cause){
     signal?.throwIfAborted()
+    if(directLibrary)throw cause
     throw Error(unavailable,{cause})
   }
   throw Error(unavailable)
@@ -50,6 +53,14 @@ export async function hasFootsie(){
 }
 
 const types={u1:Uint8Array,u2:Uint16Array,u4:Uint32Array,f4:Float32Array}
+// Public downloads use compact attachments. Preserve the local mesh path
+// for earlier studies and offline projects.
+export async function footBinding(){
+  if(directLibrary)return footsieJSON('binding.json')
+  try{return await footsieJSON('binding.json')}
+  catch{return footsieData('fit')}
+}
+
 export async function footsieData(name){
   const [spec,bin]=await Promise.all([footsieJSON(name+'.json'),footsieBytes(name+'.bin')])
   if(spec.length!==bin.byteLength)throw Error('Incomplete Footsie 2 package.')

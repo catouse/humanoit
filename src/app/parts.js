@@ -8,6 +8,7 @@ import {handDetailPanel,resetHandSurface,copyHandSurface} from './hand-detail-pa
 import {handLibrary} from './hand-library.js'
 import {clothingPanel,garmentLibrary} from '../clothing/panel.js'
 import {freeMove} from '../posing/ik.js'
+import {supportLocks} from './support-locks.js'
 import {precisionState} from './precision-panel.js'
 import {boneLabel,writeJoint} from './pose-gizmo.js'
 import {propertyReadout} from './inspector.js'
@@ -19,6 +20,7 @@ import {copyDigitValue,restoreKeys,restoreNailPolish} from './reset.js'
 import {lashPanel} from './dental-panel.js'
 import {makeupPanel} from './makeup-panel.js'
 import {measurePanel} from './digit-measure.js'
+import {contactInspector} from './contact-inspector.js'
 import {texturePanel} from './texture-panel.js'
 import {qualityPanel} from './quality-panel.js'
 import {closeLightPanel} from './close-light-panel.js'
@@ -31,6 +33,7 @@ import {moods,defaultKeyElevation,localLights} from '../studio/rig-light.js'
 import {wardrobeItems} from '../wardrobe/index.js'
 import {digitControls,digitPresets} from '../extremities/index.js'
 import {lookFor,poseChoices,poseLabels} from './models.js'
+import {transferPose} from './transfer-pose.js'
 const hair=['#161618','#352729','#583c35','#7b4731','#975b3d','#ce9c67','#d7c4a7','#d3d1ca']
 const fabric=['#242431','#474e5d','#755a78','#557777','#294a64','#8c374b','#c89e76','#e5dfd7']
 const lipColors=['#be826b','#ae6f62','#af565f','#903b48','#9a2342','#932735','#793641','#744a46']
@@ -335,6 +338,7 @@ function poseTools(ctx){
   const tools=div('pad stack',div('split',show,mirror))
   if(ctx.sub==='Skeleton')tools.append(button('Joint visibility',()=>ctx.preferences('overlays'),'Settings','link'))
   tools.append(info('Drag a dot to pose. Select a bone, then drag its ring to twist. Shift-drag to edit one side.'))
+  if(ctx.sub==='Skeleton'&&ctx.s.engine==='epic'&&ctx.model?.skin)tools.append(supportLocks(ctx))
   return tools
 }
 function posturePanel(ctx){
@@ -388,15 +392,17 @@ export function posePanel(ctx){
     if(epic)stack.append(component(ctx,{id:'amount',label:'Pose strength',unit:'%',min:0,max:100,step:1,default:100},s=>s))
     stack.append(toggle('Pose correctives',s.correctives,v=>ctx.edit(s=>s.correctives=v)))
     panel.append(stack)
+    if(epic&&ctx.model?.skin)panel.append(transferPose(ctx))
   }
   if(ctx.sub==='Skeleton'){
     const tools=div('pad stack')
     const all=ctx.body.jointNames.map(k=>[k,k.replace(/_/g,' ')])
-    const picker=select('Selected joint',[['','Select a joint'],...all],ctx.joint||'',v=>ctx.selectJoint(v||null))
+    const picker=select('Selected joint',[['','Select a joint'],...all],ctx.joint||'',v=>ctx.selectJoint(v||null),'joint-picker')
     const field=picker.querySelector('select')
     ctx.watch(()=>{if(field.value!==(ctx.joint||''))field.value=ctx.joint||''})
     tools.append(picker)
     panel.append(tools)
+    if(epic&&ctx.model?.skin)panel.append(contactInspector(ctx))
   }
   if(epic){
     const groups={'Spine & neck':choices.slice(0,5),'Left side':choices.slice(5,13),'Right side':choices.slice(13)}
@@ -407,7 +413,7 @@ export function posePanel(ctx){
       onSet(s,value){if(ctx.poseMirror&&other&&other!==id)s.angles[other]=value}
     })
   }),true))
-  panel.append(div('pad',button('Clear pose offsets',()=>ctx.edit(s=>{s.angles={};s.translations={};s.poseOffsets=null;delete s.poseGround;delete s.fittedArms;delete s.keepRootHeight;delete s.footContact},'commit',{panel:true}),'RotateCcw','secondary fill')))
+  panel.append(div('pad',button('Clear pose offsets',()=>ctx.edit(s=>{ctx.supports?.clear();s.angles={};s.translations={};s.poseOffsets=null;delete s.poseGround;delete s.fittedArms;delete s.keepRootHeight;delete s.footContact},'commit',{panel:true}),'RotateCcw','secondary fill')))
   return panel
 }
 export function jointProperties(ctx,id,end=null){
@@ -419,7 +425,7 @@ export function jointProperties(ctx,id,end=null){
       if(ctx.joint!==id||ctx.boneEnd!==end)return
       ctx.joint=ctx.boneEnd=null
       ctx.guides.paint()
-      const picker=ctx.dom.editor.querySelector('[aria-label="Selected joint"]')
+      const picker=ctx.dom.editor.querySelector('.joint-picker select')
       if(picker)picker.value=''
     },
     render(watch){

@@ -10,7 +10,7 @@ const mocks={
   'fit-drawing':'export const fitDrawing=()=>null',
   drawing:'export const readDrawing=()=>null,drawingView=()=>null',
   controls:'export const faceControls=()=>null,extremityControls=()=>null',
-  packages:'export async function packageStatus(){return {installed:["face","pose"]}}',
+  packages:'export function packageStatus(){throw Error("Unexpected package check")}',
   detect:'export const detect=async image=>({src:image.src}),detectHead=detect,hipCrop=detect',
   features:`export function createView(ctx,pair,data){
     ctx.inputs.push([pair.angle,data.src,pair.item().flip])

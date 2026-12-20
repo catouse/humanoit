@@ -5,7 +5,20 @@ import {meshPattern} from '../../src/clothing/pattern.js'
 import {createGarment,normalizeWardrobe,packWardrobe,resetRegion,setBaseCoverage} from '../../src/clothing/wardrobe.js'
 import {motionOutfit} from '../../src/motion/preview-outfit.js'
 import {commands} from '../../src/automation/outfit-protocol.js'
-import {run} from '../../src/automation/outfit.js'
+import {outfit,run} from '../../src/automation/outfit.js'
+import {baseColor,previewLayers,studioTint} from '../../src/studio/base-layer.js'
+
+test('zero Studio opacity hides both painted sections without editing the outfit',t=>{
+  const initial=studioTint
+  t.after(()=>previewLayers(initial,baseColor))
+  const ctx={s:{look:{clothing:true},wardrobe:{items:[createGarment('sandShorts')]}}}
+  const before=outfit(ctx)
+  assert.deepEqual(before.studioBase,{top:true,bottom:false})
+  previewLayers({...initial,opacity:0},baseColor)
+  assert.deepEqual(outfit(ctx),{...before,studioBase:{top:false,bottom:false}})
+  previewLayers({...initial,opacity:1},baseColor)
+  assert.deepEqual(outfit(ctx),before)
+})
 
 function neckline(){
   const points=[[-200,0],[-90,0],[0,180],[90,0],[200,0],[200,540],[-200,540]].map(([x,y])=>({x,y}))

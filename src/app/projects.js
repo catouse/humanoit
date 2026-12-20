@@ -1,5 +1,5 @@
 import {launcher,saveAs,unsavedChanges} from './nixie/project-dialogs.js'
-import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory} from './storage.js'
+import {bundle,readProject,needsPrivateCopy,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory} from './storage.js'
 import {engineFor,openPreset} from './runtime.js'
 import {resetPoint} from './reset.js'
 import {thumbnail} from './photo.js'
@@ -30,6 +30,10 @@ export async function readWorkspaceProject(file,library,folderId=projectStore.id
   const folder=projectStore.folder
   const {bytes,version,updated}=await projectStore.read(file,folderId)
   const state=await readProject(bytes,library)
+  if(needsPrivateCopy(state)){
+    // Detach the source file and version before the editor can save anything.
+    return {state,origin:{...resetPoint(state),migration:{folderId,folder,file}}}
+  }
   return {state,origin:{...resetPoint(state),file,version,updated,folderId,folder}}
 }
 
@@ -42,7 +46,7 @@ function fingerprint(state){
 }
 export function projectWorkspace(ctx){
   const clean=new WeakMap()
-  const dirty=()=>clean.has(ctx.origin)&&fingerprint(ctx.s)!==clean.get(ctx.origin)
+  const dirty=()=>!!ctx.origin?.migration||clean.has(ctx.origin)&&fingerprint(ctx.s)!==clean.get(ctx.origin)
   const recovery=assistantRecovery(ctx,workspace,dirty)
   function mark(base=ctx.s){
     clean.set(ctx.origin,fingerprint(base))
@@ -90,6 +94,7 @@ export function projectWorkspace(ctx){
         }
         ctx.s.name=snapshot.name
         Object.assign(ctx.origin,resetPoint(snapshot,saved),{file,version:saved.version,folder,folderId})
+        delete ctx.origin.migration
         mark()
         // A reload immediately after the save acknowledgement must reconnect
         // against the new version, even when the filename stayed the same.
@@ -135,7 +140,8 @@ export function projectWorkspace(ctx){
         message=e.message
       }
     }
-    const name=asNew&&file?ctx.s.name.slice(0,75)+' copy':ctx.s.name
+    const name=ctx.origin.migration?ctx.s.name.slice(0,69)+' converted':
+      asNew&&file?ctx.s.name.slice(0,75)+' copy':ctx.s.name
     return saveAs(name,value=>{
       const target=value+'.humanoit'
       // A permission retry may update the original file only. Save As and
@@ -143,6 +149,24 @@ export function projectWorkspace(ctx){
       const expected=retry&&target===file&&folderId===projectStore.id?version:null
       return write(target,expected,value,projectStore.id)
     },message)
+  }
+
+  async function finishMigration(){
+    const source=ctx.origin.migration
+    if(!source?.file)return
+    const stem=source.file.replace(/\.[^.]+$/,'').slice(0,58)
+    const file=stem+' converted.humanoit'
+    try{
+      const snapshot=ctx.snapshot(true)
+      const bytes=await bundle(snapshot)
+      const saved=await projectStore.save(file,bytes,null,source.folderId)
+      if(!saved.version||saved.file!==file)throw Error('Could not verify the converted copy.')
+      Object.assign(ctx.origin,resetPoint(snapshot,saved),saved,{file,folderId:source.folderId,folder:source.folder})
+      delete ctx.origin.migration
+      ctx.notify('Opened '+file+'. The original is unchanged.')
+    }catch{
+      ctx.notify('Converted in memory. Use Save As to keep a new copy. The original is unchanged.',true)
+    }
   }
 
   async function guard(){
@@ -201,7 +225,10 @@ export function projectWorkspace(ctx){
     if(!sessions.includes(session))sessions.push(session)
     active=session
     active.parked=null
-    if(!next.modified)mark()
+    if(!next.modified){
+      await finishMigration()
+      mark()
+    }
     remember()
     ctx.drawer(null)
     ctx.repaint()
@@ -247,7 +274,6 @@ export function projectWorkspace(ctx){
       const placeholder=active
       const opened=await open(row)
       if(opened&&closed&&active!==placeholder)await close(placeholder)
-      if(opened&&row.wizard)ctx.newHuman()
       return opened
     }})
   }
@@ -282,5 +308,5 @@ export function projectWorkspace(ctx){
     const renaming=input?.matches('.project-name')&&input.value.trim()&&input.value.trim()!==ctx.s.name
     if(dirty()||renaming||ctx.hairPreview||ctx.clothing.hasDraft()||sessions.some(s=>s.parked?.modified)){e.preventDefault();e.returnValue=true}
   })
-  return {get folderId(){return projectStore.id},show,close,save,saveProject,guard,fresh,mark,remember,dirty,recovery,projects,switchTo,open,activate,forget}
+  return {finishMigration,get folderId(){return projectStore.id},show,close,save,saveProject,guard,fresh,mark,remember,dirty,recovery,projects,switchTo,open,activate,forget}
 }

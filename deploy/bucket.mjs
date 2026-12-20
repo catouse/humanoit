@@ -1,5 +1,6 @@
 // Server-side only. Sign one known release, never a path from an HTTP request.
-import {libraryObjects} from '../services/content-catalog.mjs'
+import {characterHost} from './character.mjs'
+import {webObjects} from '../services/feature-objects.mjs'
 import {AwsClient} from 'aws4fetch'
 
 export function companionObject(config,file){
@@ -8,7 +9,7 @@ export function companionObject(config,file){
 }
 
 export function libraryObject(config,key){
-  if(!libraryObjects.has(key))throw Error('Unknown library object.')
+  if(!webObjects.has(key))throw Error('Unknown library object.')
   return bucketObject(config,key)
 }
 
@@ -44,13 +45,18 @@ export function hostedDownload(env,manifest){
     region:env.AWS_DEFAULT_REGION,urlStyle:env.AWS_S3_URL_STYLE||'virtual',
     accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY
   }
-  return hostedObjects(config,item.file)
+  const objects=hostedObjects(config,item.file)
+  if(env.HUMANOIT_CHARACTER_MANIFEST){
+    objects.character=characterHost(JSON.parse(env.HUMANOIT_CHARACTER_MANIFEST),
+      (key,method)=>bucketObject(config,key).request(method))
+  }
+  return objects
 }
 
 export function hostedObjects(config,file){
   const {key,location}=companionObject(config,file)
   return {key,location,library(path,method){
-    const record=libraryObjects.get(path)
+    const record=webObjects.get(path)
     if(!record)return
     return {bytes:record.bytes,response:libraryObject(config,path).request(method)}
   }}

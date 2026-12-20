@@ -7,7 +7,7 @@ export const layerSlots=[
   ...fabricKeys.map(k=>'mapBodyUnderwear'+k),
   ...fabricKeys.slice(0,2).map(k=>'mapChestUnderwear'+k)
 ]
-export function buildLayers(items,maxSize){
+export function buildLayers(items,maxSize,attachments={}){
   const layers=layerSlots.filter(id=>items[id])
   if(!layers.length)return {}
   const depth=layers.length
@@ -15,7 +15,8 @@ export function buildLayers(items,maxSize){
   const pixels=new Uint8Array(size*size*4*depth),indices={}
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
-  const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+  const mask=layers.find(k=>k.startsWith('mapChest')&&attachments[k]?.collar)
+  const g=canvas.getContext('2d',{alpha:!!mask,willReadFrequently:true})
   g.imageSmoothingQuality='high'
   for(const [i,k] of layers.entries()){
     indices[k]=i
@@ -24,7 +25,7 @@ export function buildLayers(items,maxSize){
     pixels.set(g.getImageData(0,0,size,size).data,i*size*size*4)
   }
   canvas.width=canvas.height=1
-  return {map:layerMap(pixels,size,depth),indices,size}
+  return {map:layerMap(pixels,size,depth),indices,size,mask:indices[mask]}
 }
 function layerMap(pixels,size,depth){
   const map=new T.DataArrayTexture(pixels,size,size,depth)
@@ -67,7 +68,7 @@ function appendField(base,field){
 }
 export function createLayers(){
   const uniforms={
-    customLayers:{value:null},footLayer:{value:-1},
+    collarLayer:{value:-1},customLayers:{value:null},footLayer:{value:-1},
     customChest:{value:new T.Vector3(-1,-1,-1)},customKnit:{value:new T.Vector3(-1,-1,-1)},
     customCollar:{value:new T.Vector2(-1,-1)},customBlend:{value:0}
   }
@@ -82,6 +83,7 @@ export function createLayers(){
   function use(next={}){
     if(current.map!==next.map)current.map?.dispose()
     current=next
+    uniforms.collarLayer.value=next.mask??-1
     bind(extra)
     const ids=layerSlots.map(k=>current.indices?.[k]??-1)
     for(const [i,k] of ['customChest','customKnit','customCollar'].entries())
@@ -99,7 +101,7 @@ export const layerGLSL=`
 uniform highp sampler2DArray customLayers;
 uniform vec3 customChest,customKnit;
 uniform vec2 customCollar;
-uniform float customBlend;
+uniform float customBlend,collarLayer;
 vec3 layerRGB(vec2 st,vec2 dx,vec2 dy,float layer){
   return textureGrad(customLayers,vec3(st,layer),dx,dy).rgb;
 }
@@ -107,12 +109,12 @@ vec3 layerN(vec3 n){
   vec3 t=n*2.-1.;
   return normalize(vec3(t.x,t.y*customGreen,max(.001,t.z)));
 }
-void customDetail(inout vec3 color,inout float cavity,inout CustomChannels c){
+void customDetail(inout vec3 color,inout float cavity,inout CustomChannels c,float collar){
   if(customBlend<=0.)return;
   vec2 st=vec2(vTileUV.x*2.,1.-vTileUV.y);
   vec2 dx=dFdx(st),dy=dFdy(st);
   if(st.x>=1.)return;
-  float chest=customBlend*clamp((st.y/.985-.9)*10.,0.,1.);
+  float chest=customBlend*collar;
   if(chest>0.){
     if(customChest.x>=0.)color=mix(color,sRGBTransferEOTF(vec4(layerRGB(st,dx,dy,customChest.x),1.)).rgb,chest);
     if(customChest.y>=0.){
@@ -124,14 +126,14 @@ void customDetail(inout vec3 color,inout float cavity,inout CustomChannels c){
 }
 // Underlayer maps can modulate the garment and its relief. The fitted panel's
 // silhouette and opacity are independent of the imported mask.
-void customFabric(inout vec3 cloth,inout CustomChannels c,float suit){
+void customFabric(inout vec3 cloth,inout CustomChannels c,float suit,float collar){
   if(customBlend<=0.)return;
   vec2 st=vec2(vTileUV.x*2.,1.-vTileUV.y);
   vec2 dx=dFdx(st),dy=dFdy(st);
   bool face=st.x<1.;
   vec2 ids=face?customCollar:customKnit.xy;
   float k=customBlend;
-  if(face)k*=clamp((st.y/.985-.9)*10.,0.,1.);
+  if(face)k*=collar;
   else {
     st.x-=1.;
     if(customKnit.z>=0.)k*=layerRGB(st,dx,dy,customKnit.z).r;

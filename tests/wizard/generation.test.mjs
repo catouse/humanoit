@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {generate,generationPlan} from '../../src/wizard/generation.js'
-import {createWizard,previewSlots,reduceWizard} from '../../src/wizard/model.js'
+import {createWizard,fittingTemplateId,previewSlots,reduceWizard} from '../../src/wizard/model.js'
 
 function fixture(){
   let state=createWizard()
-  for(const id of ['a','b','c','master','fit','side'])state.images[id]={id}
+  for(const id of ['a','b','c','master',fittingTemplateId,'side'])state.images[id]={id}
   state=reduceWizard(state,{type:'start',text:'Use coat B.',images:['a','b']})
   state=reduceWizard(state,{type:'message',nodeId:'ideation',text:'Additional chat',images:['c']})
   return state
@@ -15,7 +15,7 @@ function fixture(){
 
 function approved(){
   let state=fixture()
-  state=reduceWizard(state,{type:'template',images:['fit']})
+  state.nodes.previews.outputs.template=fittingTemplateId
   state=reduceWizard(state,{type:'output',nodeId:'ideation',slot:'master',images:['master']})
   state=reduceWizard(state,{type:'progress',nodeId:'ideation',status:'review'})
   return reduceWizard(state,{type:'approve',nodeId:'ideation'})
@@ -33,19 +33,28 @@ test('master uses the initial brief and references, with explicit image order fo
   assert.match(edit.prompt,/Use hat 2/)
 })
 
-test('preview jobs use only the relevant inputs and preserve anatomical side',()=>{
-  const state=reduceWizard(approved(),{type:'output',nodeId:'previews',slot:'body-side',images:['side']})
-  const plan=job=>generationPlan({state,nodeId:'previews',job})
-  assert.deepEqual(plan('body-front').ids,['master','fit'])
-  assert.deepEqual(plan('body-back').ids,['master','fit','side'])
-  assert.match(plan('body-back').prompt,/from behind/)
-  for(const job of ['dressed-front','dressed-back','face','hair']){
-    const {ids,aspectRatio,prompt}=plan(job)
-    assert.deepEqual(ids,['master'])
+test('all six jobs send the fixed fitting template second, ahead of profiles and extra references',()=>{
+  const state=approved()
+  const outputs=state.nodes.previews.outputs
+  outputs['body-side']='side'
+  outputs['dressed-side']='a'
+  const plan=(job,imageIds)=>generationPlan({state,nodeId:'previews',job,imageIds})
+  for(const job of ['body-front','body-back','dressed-front','dressed-back','face','hair']){
+    const {ids,aspectRatio,prompt}=plan(job,[fittingTemplateId,'c'])
+    const profile=job.endsWith('-back')?[outputs[job.replace('back','side')]]:[]
+    assert.deepEqual(ids,['master',fittingTemplateId,...profile,'c'])
     assert.equal(aspectRatio,'16:9')
+    assert.match(prompt,/Image 2 is the fitting template/)
     assert.match(prompt,/facing LEFT/)
     assert.doesNotMatch(prompt,/Use coat B/)
+    if(profile.length)assert.match(prompt,/from behind[\s\S]*profile in image 3/)
   }
+  assert.match(plan('body-front').prompt,/fitting outfit in image 2/)
+  assert.match(plan('dressed-front').prompt,/complete original outfit/)
+  assert.match(plan('face').prompt,/bald look in image 2/)
+  assert.match(plan('hair').prompt,/original hairstyle from image 1/)
+  delete outputs.template
+  assert.throws(()=>plan('hair'),/template is missing/)
 })
 
 test('invalid requests fail before preparing images or submitting a chargeable request',()=>{
@@ -123,7 +132,7 @@ if(process.env.WIZARD_BROWSER==='1')test('one synthetic portrait and six paired 
   },{initial:fixture(),approved:approved()})
   assert.match(results.failed[0],/landscape/)
   assert.equal(results.failed[1],'No credits')
-  assert.deepEqual(results.calls.map(call=>call.count),[2,2,2,1,1,1,1])
+  assert.deepEqual(results.calls.map(call=>call.count),[2,2,2,2,2,2,2])
   assert.equal(new Set(results.calls.map(call=>call.requestId)).size,7)
   assert.ok(results.calls.every(call=>call.header==='wizard'))
   assert.deepEqual(results.outputs.master,[4,6,0,0,0,0])

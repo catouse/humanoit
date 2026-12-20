@@ -1,6 +1,7 @@
 import {normals} from '../math/mesh.js'
 import {bodyExtras} from './body-extras.js'
 import {createRanges} from './ranges.js'
+import {morph} from '../character/morph.js'
 import {createShape,deform} from './shape.js'
 import {readMeasures,tapeSamples} from './tapes.js'
 
@@ -29,6 +30,11 @@ export async function createNativeBody(b,options={}){
     return raw
   }
 
+  // Use the same cached student Jacobian and float32 evaluation order
+  // for measurement samples as the iterative solver.
+  function sampleSurface(raw){
+    return b.student?morph(b.base,b.basisOffsets,b.basisIds,b.basis,raw,surface):deform(b,raw,surface)
+  }
   function sample(cm){
     return tapeSamples(b,cm,normals(cm,b.triangles,normal))
   }
@@ -60,11 +66,11 @@ export async function createNativeBody(b,options={}){
       // Fit against the starting body's tapes, then remeasure the rounded
       // coefficients. Reopening a saved solution skips both projection and fit.
       const samples=!initial&&last?last.samples:
-        start.every(v=>v===0)?shape.ref:sample(deform(b,start,surface))
+        start.every(v=>v===0)?shape.ref:sample(sampleSurface(start))
       const fit=fitter.solve(pins,{initial:x,prior:anchor,priorWeight:1,samples,relaxUnpinned:true})
       raw=Float32Array.from(fit.raw)
     }else raw=initial?start:start.slice()
-    const result=inspect(deform(b,raw,surface),raw)
+    const result=inspect(sampleSurface(raw),raw)
     // Reading a preset's base for an inspector must not replace the active
     // fit used to continue a measurement edit.
     if(options.inspectOnly)return result

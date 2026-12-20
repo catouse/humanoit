@@ -15,7 +15,7 @@ import {faceSettings} from '../../src/head/catalog.js'
 import {stateType} from '../../src/state/binary.js'
 import {sweep} from './expression-sweep.mjs'
 
-const usage='node scripts/precision/fit-reference.mjs head.glb --out private-dir [--turn 90] [--marks marks.json [--baseline prior.face.json] [--edited edited.face.json] [--guard-motion] [--refine]]'
+const usage='node scripts/precision/fit-reference.mjs head.glb --out private-dir [--turn 90] [--marks marks.json [--baseline prior.face.json] [--edited edited.face.json] [--guard-motion] [--refine] [--intensive | --inspect-edit]]'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const json=obj=>JSON.stringify(obj,null,2)+'\n'
 async function loadRig(){
@@ -43,10 +43,13 @@ async function baseline(rig,bytes){
 async function main(){
   const {values,positionals}=parseArgs({allowPositionals:true,options:{
     out:{type:'string'},marks:{type:'string'},turn:{type:'string'},baseline:{type:'string'},edited:{type:'string'},
-    'guard-motion':{type:'boolean'},refine:{type:'boolean'}
+    'guard-motion':{type:'boolean'},refine:{type:'boolean'},intensive:{type:'boolean'},'inspect-edit':{type:'boolean'}
   }})
-  const [file]=positionals,{out,refine,'guard-motion':guard}=values
+  const [file]=positionals,{out,intensive}=values
+  const guard=intensive||values['guard-motion'],refine=intensive||values.refine
   if(!out||positionals.length!==1||!values.marks&&(values.baseline||values.edited||refine||guard))throw Error(usage)
+  const inspect=values['inspect-edit']
+  if(inspect&&(!values.edited||!values.baseline||refine||guard))throw Error('Use --inspect-edit with --baseline and --edited and no fitting flags.')
   const saved=values.marks?JSON.parse(readFileSync(values.marks,'utf8')):null
   if(values.marks&&!saved)throw Error('Choose a face fit report or marks file.')
   const turn=values.turn===undefined?saved?.turn??0:Number(values.turn)
@@ -97,7 +100,7 @@ async function main(){
   time('baseline')
   const initial=pose(doc.head).slice()
   const registration=await register(g,initial,marks)
-  const bvh=targetSurface(g.clone(),registration)
+  const bvh=targetSurface(g.clone(),registration,intensive||inspect)
   time('registration')
   const args={data,pose,rig,bvh,head:doc.head}
   const edited=values.edited?readFileSync(values.edited):null
@@ -137,6 +140,17 @@ async function main(){
     head=result.head;points=result.report
     time('points')
   }
+  let detail
+  if(intensive||inspect){
+    const {detailFit,triangleChecks}=await import('../../src/precision/solve/head-detail.js')
+    const {scanGrid}=await import('../../src/precision/solve/head-volume.js')
+    const result=detailFit({...args,head,sampleHead:doc.head,inspect},scanGrid(g,registration))
+    head=result.head
+    const nearest=measureSurface(bvh),{samples}=fitSamples(data,initial,nearest)
+    const measure=triangleChecks(data,samples,nearest)
+    detail={passes:result.passes,before:result.before,after:result.after,triangles:{before:measure(initial),after:measure(pose(head))}}
+    time('intensive')
+  }
   let filename='candidate.face.json',output
   if(source&&stateType(source)==='face'){
     // Binary identities are keyed by their archive. A JSON document alone
@@ -168,7 +182,7 @@ async function main(){
   time('motion')
   const sliders=fit.report.history.at(-1).validation
   const report={sha256,turn,marks,body:starter.preset,baselineSha256:source?digest(source):null,alignmentRms:registration.rms,
-    registration,...fit.report,guardMotion:guardMotionReport,points,motion,timingsMs,peakReplayMm,coverage,probes,candidate}
+    registration,...fit.report,detail,guardMotion:guardMotionReport,points,motion,timingsMs,peakReplayMm,coverage,probes,candidate}
   write(filename,output)
   write('report.json',json(report))
   console.log(json({filename,scope:'Private scan fit on Petite. Inspect the likeness, eyes, bite and neck in the editor.',

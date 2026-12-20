@@ -1,7 +1,7 @@
 // Humanoit uses the NixieFX metadata convention on the shared account.
 // Only the web server holds Stripe credentials and creates Checkout Sessions.
 import {createHmac,randomUUID,timingSafeEqual} from 'node:crypto'
-import {customDonation,donationPage,validCents} from './donate.mjs'
+import {customDonation,donationPage,rejectedDonation,validCents} from './donate.mjs'
 
 const tiers=[
   {id:'espresso',label:'Espresso',note:'A quick thank-you',amount:500},
@@ -116,7 +116,8 @@ export function coffeeRoutes({secretKey=process.env.STRIPE_SECRET_KEY,
         'X-Content-Type-Options':'nosniff'})
       res.end(JSON.stringify({ok:status===200,...data}))
     }
-    const fail=(status,error)=>custom?donationPage(res,status,error):send(status,{error})
+    let entered=''
+    const fail=(status,error)=>custom?donationPage(res,status,error,entered):send(status,{error})
     if(custom&&['GET','HEAD'].includes(req.method))
       return secretKey?donationPage(res):fail(503,'Donations are not switched on yet.')
     if(route==='/coffee/config'){
@@ -147,13 +148,20 @@ export function coffeeRoutes({secretKey=process.env.STRIPE_SECRET_KEY,
     let tier
     try{
       const raw=await body(req,4096)
-      if(custom)tier=customDonation(raw)
-      else{
+      if(custom){
+        const donation=customDonation(raw)
+        entered=donation.value
+        if(donation.error)return fail(400,donation.error)
+        tier=donation.tier
+      }else{
         const id=JSON.parse(raw)?.tier
         tier=tiers.find(item=>item.id===id)
       }
-    }catch{return fail(400,'Invalid request.')}
-    if(!tier)return fail(400,custom?'Enter $0.50 to $999,999.99 without thousands separators.':'Unknown coffee size.')
+    }catch{
+      if(custom)rejectedDonation('invalid_request')
+      return fail(400,'Invalid request.')
+    }
+    if(!tier)return fail(400,'Unknown coffee size.')
     try{
       const response=await request('https://api.stripe.com/v1/checkout/sessions',{
         method:'POST',headers:{Authorization:'Bearer '+secretKey},body:checkoutForm(tier,origin),

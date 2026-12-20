@@ -25,10 +25,10 @@ test('drawing outputs cannot reuse an existing directory or follow an alias into
   const temp=await mkdtemp(join(tmpdir(),'drawing-cli-'))
   t.after(()=>rm(temp,{recursive:true,force:true}))
   const dir=await prepare(join(temp,'private'))
-  assert.equal((await stat(dir)).mode&0o077,0)
+  if(process.platform!=='win32')assert.equal((await stat(dir)).mode&0o077,0)
   await assert.rejects(prepare(dir),{code:'EEXIST'})
   await mkdir(join(dir,'.git'))
-  await symlink(dir,join(temp,'alias'),'dir')
+  await symlink(dir,join(temp,'alias'),process.platform==='win32'?'junction':'dir')
   await assert.rejects(prepare(join(temp,'alias','study')),/outside Git/)
 })
 

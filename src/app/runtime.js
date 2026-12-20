@@ -14,6 +14,7 @@ import {hasRegions} from '../head/regions.js'
 import {calculate,getEngine,project,presetsFor,faceSettings} from './models.js'
 import {loadEpicPresets} from '../presets/epic.js'
 import {athleticKey,loadAthleticBody} from '../epic/definition.js'
+import {textureSlots} from '../studio/overrides.js'
 import {normalizeProject,getAsset,saveAsset,labelOf,nativeProject} from './storage.js'
 import {comparisonLook,keepFrame} from '../studio/stage.js'
 
@@ -22,7 +23,7 @@ const slots=['outer','bottom','head']
 const creatorSource=(file,s)=>s.engine==='epic'&&(file?.kind==='preset'||file?.kind==='archive'||
   file?.kind==='blend'||s.attachments?.body?.format==='creator-body'||s.layers?.length>0)
 const adapt=(body,file)=>file?{...body,evaluate:file.evaluate}:body
-const missingAthletic='This project needs Athletic shape. Restore your licensed Athletic.body file in ~/Humanoit/PrivateAssets/Epic/BodySources/ and reload the editor.'
+const missingAthletic=import.meta.env?.HUMANOIT_PROFILE_ONLY?'This project uses the Athletic body source. Open it in its original editor to keep those edits.':'This project needs Athletic shape. Restore your licensed Athletic.body file in ~/Humanoit/PrivateAssets/Epic/BodySources/ and reload the editor.'
 const engineData={}
 export async function engineFor(key,progress){
   if(!engineData[key])engineData[key]=(async()=>{
@@ -69,6 +70,7 @@ export async function openPreset(id,engine,library,{previous,onWarning}={}){
       const {applyPresetHair}=await import('../hair-studio/preset-hair.js')
       await applyPresetHair(state,hair.packageId)
     }catch(error){
+      if(import.meta.env?.MODE==='petite')throw error
       onWarning?.('Using the built-in hairstyle. '+error.message)
     }
   }
@@ -102,6 +104,10 @@ export function bindRuntime(ctx){
     if(id===athleticKey)return asset(id,async()=>{
       if(!engine.athletic)throw Error(missingAthletic)
       const name='Athletic'
+      if(engine.root.athletic){
+        const {athleticFrame}=await import('../presets/epic.js')
+        return athleticFrame(engine.root,faceSettings())
+      }
       const file=await readIdentity(engine.root,'body',engine.athletic,{name,format:'creator-body'})
       return {...file,id,name}
     })
@@ -135,6 +141,7 @@ export function bindRuntime(ctx){
   async function planBlend(s=ctx.s){
     const e=ctx.runtime
     if(s.engine!=='epic'||!s.layers?.length)return null
+    if(e.library.blendUnavailable)throw Error(e.library.blendUnavailable)
     if(s.layers.length>40)throw Error('Too many body blend layers')
     const source=ctx.file&&(!s.attachments.body||ctx.file.creatorState)?ctx.file:
       !ctx.file&&!s.prior?await baseFile(s.preset,e,s.sourceRaw):e.library.fromFrame(calculate(adapt(e.root,ctx.file),{...s,solved:null,targets:{},blend:{amount:0}},{detail:{},clean:false,digits:null}),{id:s.preset,name:s.name,head:s.head})
@@ -209,8 +216,12 @@ export function bindRuntime(ctx){
   ctx.openIdentity=async s=>{
     const engine=await engineFor(s.engine)
     // Check saved dependencies before replacing the active project or its blend plan.
-    if(s.engine==='epic'&&!engine.athletic&&(s.detail?.muscleDefinition||
+    if(s.engine==='epic'&&!engine.athletic&&((s.detail?.muscleDefinition&&!engine.root.definitionField)||
       s.layers?.some(layer=>layer.sources?.some(row=>row.key===athleticKey))))throw Error(missingAthletic)
+    if(engine.root.nativeOnly&&textureSlots.some(k=>s.attachments?.[k]&&!s.attachments[k].chart)){
+      const {migrateTextureMaps}=await import('../character/migrate-paint.js')
+      await migrateTextureMaps(engine.root,s,getAsset,saveAsset)
+    }
     const file=await identity(s,engine)
     await Promise.all([prepareEyeSurfaces(s.look),prepareLookEyes(s.look),prepareMakeup(s.look.creatorMakeup)])
     if(hasRegions(s.head)||creatorSource(file,s))await engine.root.head?.enableCreator()

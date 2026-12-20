@@ -1,4 +1,4 @@
-import {packageStatus} from '../platform/packages.js'
+import {sweep} from '../precision/solve/expression-sweep.js'
 import {facePlacement,slot} from '../app/reference-data.js'
 import {detect} from '../app/auto-align/detect.js'
 import {createView} from '../app/auto-align/features.js'
@@ -9,7 +9,7 @@ import {fitLight} from '../app/appearance/fit-light.js'
 import {fitPortraitLips} from '../lips/portrait.js'
 import {inheritSource} from '../studio/material-slots.js'
 
-const stages=['skin','complexion','eyes','brows','lighting','lips']
+const stages=['skin','complexion','eyes','brows','lighting','lips','lip-shape']
 function reference(state,imageId,imageUrl){
   const {head,previews}=state.nodes
   if(!state.started||state.paused||!['ready','working','error'].includes(head.status)||
@@ -63,11 +63,22 @@ async function solve(ctx,stage,image,signal,step){
     const {values,anatomy}=base.head
     return {head:changed(ctx.s.head,{values,anatomy}),message:result.message}
   }
-  if(stage==='lips'){
+  if(stage==='lips'||stage==='lip-shape'){
     await step('Tracing lip contours')
-    const {info,look}=await fitPortraitLips(local,image,{shape:false,signal,
+    const {info,look,head}=await fitPortraitLips(local,image,{shape:stage==='lip-shape',signal,
       progress:text=>{ctx.dom.busy.textContent=text+' · Esc to cancel'}})
     if(info.skipped)return {message:info.warning}
+    if(stage==='lip-shape'){
+      if(info.checkContact||!Number.isFinite(info.after)||!(info.after<info.before))
+        return {message:info.warning||'Check the lip trace and contact in Fit lips.'}
+      const patch=changed(base.head,{values:head.values??base.head.values,anatomy:head.anatomy??base.head.anatomy})
+      await step('Checking lip form through blink, smile and open jaw')
+      const {triangles,anchor,head:rig}=ctx.body
+      const motion=sweep(triangles,h=>rig.apply({positions:anchor},h).head.anchor,base.head,{...base.head,...patch})
+      if(motion.flags.length)return {message:'Lip shape failed motion checks. Inspect the contact line and teeth.'}
+      return {head:patch,
+        message:'Lip shape error '+info.before.toFixed(2)+' → '+info.after.toFixed(2)+'. Check seam, profile and expressions.'}
+    }
     return {look:changed(base.look,look),message:'Fitted lip surface. '+(info.warning||'Check the corners and contact line.')}
   }
 
@@ -91,7 +102,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
   const url=reference(state,imageId,imageUrl)
   const {s,origin}=ctx
   if(s.engine!=='epic'||s.rig||!s.head||!ctx.body.head)throw Error('Open an editable, unrigged MetaHuman face.')
-  if(['skin','complexion','lips'].includes(stage)&&!inheritSource(s.look))
+  if(['skin','complexion','lips','lip-shape'].includes(stage)&&!inheritSource(s.look))
     throw Error('Enable material inheritance to fit the portrait surface.')
   const baseline=JSON.stringify(s)
   function guard(){
@@ -102,9 +113,6 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
       throw Error('The project changed during fitting. Check the character before retrying.')
   }
   guard()
-  const status=await packageStatus(signal).catch(()=>null)
-  signal.throwIfAborted()
-  if(!status?.installed?.includes('face'))throw Error('Install Face landmarks in Settings → Integrations → Packages.')
   const image=new Image()
   image.src=url
   await image.decode().catch(()=>{throw Error('Cannot open the selected portrait.')})
@@ -141,7 +149,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
     const message=result?.error?.message
     if(message&&/^(Use |Choose |Align |Enable |Unable |Too |Crop |No clear )/.test(message)&&!/[/:]/.test(message))
       throw Error(message.slice(0,300))
-    throw Error('Unable to fit '+stage+'. Check the front portrait, local packages and Studio materials.')
+    throw Error('Unable to fit '+stage+'. Check the front portrait and Studio materials.')
   }
   const {head={},look={},message}=result
   if(!Object.keys(head).length&&!Object.keys(look).length)
@@ -151,7 +159,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
     Object.assign(current.head,head)
     Object.assign(current.look,look)
     applied=true
-  },'commit',{panel:true,resetFit:stage==='eyes'})
+  },'commit',{panel:true,resetFit:stage==='eyes'||stage==='lip-shape'})
   if(!applied||ctx.s!==s)throw Error('Could not apply the portrait fit. Check editor warnings.')
   return (stage==='eyes'?message:message+' Undo to restore.').slice(0,500)
 }

@@ -32,7 +32,8 @@ test('Editor notices link to local credits and distinguish separately installed 
   assert.match(read('src/app/about.js'),/licenses\/index\.html/)
   const credits=read('public/licenses/index.html')
   for(const [,href] of credits.matchAll(/href="([^"]+)"/g)){
-    if(!href.startsWith('https://'))assert.ok(read('public/licenses/'+href).length>0,href)
+    if(href.startsWith('#'))assert.ok(credits.includes('id="'+href.slice(1)+'"'),href)
+    else if(!href.startsWith('https://'))assert.ok(read('public/licenses/'+href).length>0,href)
   }
   assert.ok(credits.includes('href="NixieFX.txt"'))
   const nixie=read('public/licenses/NixieFX.txt')

@@ -1,3 +1,5 @@
+import {applyLanguage,currentLanguage} from '../i18n/editor-locale.js'
+import {loadLocale} from '../i18n/locales.js'
 import {currentCompanion} from '../../platform/companion.js'
 import {pref,preference,savePreferences} from '../preferences.js'
 import {baseColor,studioTint,previewLayers} from '../../studio/base-layer.js'
@@ -6,6 +8,7 @@ import {fillPipeline} from '../../studio/preview-pipelines.js'
 // Keep the scope boundary explicit. Credentials never enter either snapshot.
 export function settingsSession(ctx){
   const browser={
+    language:currentLanguage(),
     hideResearchHair:preference('hideResearchHair'),
     toolsCollapsed:ctx.dom.gallery.classList.contains('collapsed'),
     toolsleftWidth:pref('toolsleftWidth',0),propertiesrightWidth:pref('propertiesrightWidth',0),
@@ -38,6 +41,8 @@ export function settingsSession(ctx){
     if(previewed)preview(initial)
   }
   async function save(saveKeys){
+    // Fetch the catalog before committing any browser preferences or API keys.
+    const language=dirty('language')?await loadLocale(draft.language):null
     const changes={}
     for(const key of Object.keys(browser))if(dirty(key))changes[key]=draft[key]
     await savePreferences(changes,async()=>{
@@ -52,6 +57,7 @@ export function settingsSession(ctx){
         throw error
       }
     })
+    if(language)applyLanguage(language)
     previewed=false
     // Only project edits participate in character Undo and Save project.
     const ranges=dirty('ranges'),camera=dirty('camera'),renderer=dirty('fill')

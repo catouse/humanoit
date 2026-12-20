@@ -1,3 +1,4 @@
+import {translate} from '../i18n/engine.js'
 import {attr,button,div,h,icon,info,span} from '../ui.js'
 import {integrationPages} from '../api-keys.js'
 import {settingsSession} from './session.js'
@@ -41,8 +42,11 @@ export function settingsDialog(ctx,start='editor'){
       page.group=group
       page.control=button(page.title,()=>show(page),'','settings-item')
       list.append(page.control)
-      page.index=[group.title,page.title,page.aliases,page.content.textContent,
-        ...Array.from(page.content.querySelectorAll('[aria-label]'),el=>el.getAttribute('aria-label'))].join(' ').toLowerCase()
+      const terms=[group.title,page.title,page.aliases,
+        ...Array.from(page.content.querySelectorAll('[aria-label]'),el=>el.getAttribute('aria-label'))]
+      const walker=document.createTreeWalker(page.content,NodeFilter.SHOW_TEXT)
+      while(walker.nextNode())terms.push(walker.currentNode.data)
+      page.index=[...terms,...terms.map(translate)].join(' ').toLowerCase()
       const scope=page.scope||(page.project?'Current project':page.account?'Local account':'This browser')
       const note=page.project?'Save the project to keep these changes in its file.':
         page.account?'Saved on this computer for your account. Keys stay out of project files.':null

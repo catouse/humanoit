@@ -1,7 +1,9 @@
 import {Vector3} from 'three'
 import {at,clamp,smooth,segments,segmentFrame,zone} from './contact.js'
 import {createPatch,reconstruct,finishPatch,refreshContactNormals} from './refine.js'
+import {createProbeBalance} from './probe-volume.js'
 import {createLoadFields,createPressurePreview} from './loads.js'
+import {supportField} from './support-plane.js'
 
 const vec=()=>new Vector3()
 const tau=2*Math.PI
@@ -88,7 +90,8 @@ function band(frame,ids,regions,tool,compliance){
   return {points,apply,falloff,finish,result,limit}
 }
 
-function probeField(frame,topology,tool,compliance){
+function probeField(frame,topology,tool,compliance,balance){
+  let volume
   const base=at(frame.positions,tool.vertex),n=at(frame.normals,tool.vertex).normalize()
   const radius=tool.radius*.001,depth=Math.min(radius*.48,tool.depth*.001*compliance)
   const center=base.clone().addScaledVector(n,radius-depth)
@@ -111,10 +114,13 @@ function probeField(frame,topology,tool,compliance){
     const overlap=sq<radius*radius?height+Math.sqrt(radius*radius-sq)-radius+depth:0
     const profile=Math.exp(-2.8*(dist/radius)**2)-.23*Math.exp(-.7*(dist/radius)**2)
     const d=Math.min(depth*1.3,Math.max(depth*profile/.77,overlap>0?overlap:-Infinity))*smooth((height/radius+1.2)*1.3)*fade(dist,radius*1.8,radius*2.4)
+    volume?.record(k/3,d,Math.sqrt(sq)/radius,height/radius)
     p[k]-=d*n.x;p[k+1]-=d*n.y;p[k+2]-=d*n.z
     return clamp(d/.008)
   }
-  return {points,apply,falloff,limit:depth,result:{center,radius,peak:depth}}
+  return {points,apply,falloff,limit:depth,result:{center,radius,peak:depth},
+    prepare(region){if(tool.balance&&depth>0&&region)volume=balance(region,n,depth)},
+    finish(){volume?.finish()}}
 }
 
 function cuffField(body,frame,ids,regions,side,level,compliance){
@@ -138,7 +144,7 @@ function cuffField(body,frame,ids,regions,side,level,compliance){
 export function createPressure(body,ids,regions,model){
   const n=body.anchor.length/3,patch=createPatch(body)
   const garments=createLoadFields(body,ids,regions,model)
-  const preview=createPressurePreview()
+  const preview=createPressurePreview(),balance=createProbeBalance()
   const mask=new Uint8Array(n),weights=new Float32Array(n)
   let member=new Uint8Array(n),coord=new Float32Array(n),contact=new Float32Array(n)
   function solve(frame,tools,softness,pressure){
@@ -148,9 +154,13 @@ export function createPressure(body,ids,regions,model){
     if(tools.cuff!=null&&softness('legs')>0)for(const side of ['l','r'])
       fields.push(cuffField(body,frame,ids,regions,side,tools.cuff,softness('legs')))
     const ring=tools.ring&&band(frame,ids,regions,tools.ring,softness(zone(segments[tools.ring.key][0])))
-    const probe=tools.probe&&probeField(frame,body.topology,tools.probe,softness(ids.zone[tools.probe.vertex]))
+    const probe=tools.probe&&probeField(frame,body.topology,tools.probe,softness(ids.zone[tools.probe.vertex]),balance)
     if(ring)fields.push(ring)
     if(probe)fields.push(probe)
+    if(tools.supportPlane){
+      const plane=supportField(frame,tools.supportPlane,ids,softness)
+      if(plane)fields.push(plane)
+    }
     if(!fields.length)return {bands:[]}
     weights.fill(0);mask.fill(0)
     let refine=false,broad=false

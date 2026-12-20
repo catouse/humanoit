@@ -25,6 +25,12 @@ For usage counts the browser sends only the ID and milestone to the same site wi
 
 The dashboard uses a separate 30-day session cookie scoped to `/usage/` with `Secure`, `HttpOnly` and `SameSite=Lax`. The server stores a keyed digest of a random session token and its absolute expiry in SQLite. Reloading or restarting the server does not extend the session. The editor needs no dashboard credentials.
 
+## Donation form diagnostics
+
+Count `POST /donate` requests in the web service's HTTP logs to measure submissions. A 303 sends the browser to Stripe. Check Stripe for payment status. A 400 produces a `donation_form_rejected` event in the server logs with a fixed reason such as `below_minimum`, `currency_symbol` or `invalid_request`. These diagnostics omit form contents and identifiers. The `ambiguous_separator` reason means a single separator is followed by three digits. The form offers the grouped amount and, when exact to the cent, the decimal amount. The donor chooses before continuing. It accepts decimal points or commas, an optional dollar sign or USD label on either side, and explicit grouped amounts such as `1,234.56` and `1.234,56`.
+
+One person can submit repeatedly. A click blocked by the browser's required-field check produces no request. The editor's fixed tiers use a separate route, `POST /coffee/checkout`.
+
 ## Enable on the authorized website release
 
 1. Use the [prepared release](companion.md#hosting-the-prepared-editor) for Humanoit production, service `web`. Keep a single replica. Attach a dedicated [Railway volume](https://docs.railway.com/volumes/reference) at `/data` and enable daily backups. A volume can briefly interrupt service on redeploy. Keep the existing Companion bucket separate.

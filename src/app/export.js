@@ -1,4 +1,4 @@
-import {isCharacterFile,writeCharacterFile,writeRecords} from '../epic/package-writer.js'
+import {editableFace,isCharacterFile,writeCharacterFile,writeRecords} from '../epic/package-writer.js'
 import {epicExportNotice} from '../epic/export-terms.js'
 import {confirmExport} from './download.js'
 import {confirmHairExport,exportGroom,includeHairNotice} from '../hair-studio/export-terms.js'
@@ -7,6 +7,8 @@ import {download,slug} from './ui.js'
 import {assemblyProjectFiles} from './storage.js'
 import {zipSync,strToU8} from 'fflate'
 import {capture} from './photo.js'
+import {hasConversion} from '../character/compatibility.js'
+const jsonOnly=()=>import.meta.env?.HUMANOIT_PROFILE_ONLY&&!hasConversion('normals')
 import {measurementRows} from './measurement-report.js'
 const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"'
 function wardrobeNote({included,omitted}){
@@ -100,13 +102,16 @@ async function exportStill(ctx,kind,download){
         ...(clothing?['animation.glb wardrobe · '+wardrobeNote(animation)]:[]),
         ...(animation?.included.length?['Clothing shares the body skeleton. Extreme poses may need corrective shapes.']:[]),
         s.rig.options?.multi?'Multi-weight GLB. Call enableFullSkin(gltf.scene) from three/influences.js after loading in Three.js.':'The portable GLB fits four influences per vertex.']:[]),
-        'state/ contains the two Creator records. Import them independently to transfer the body or face.',
+        jsonOnly()?
+          'Import the .body and .face.json files in state/ separately to transfer the body or face.':
+          'state/ contains the two Creator records. Import them independently to transfer the body or face.',
         'The preview image shows the studio camera at export time.',
         ...epicExportNotice
       ].join('\n'))
-    const records=await writeRecords(ctx)
+    const records=await writeRecords(ctx,jsonOnly()?['body']:undefined)
     files['state/'+name+'.body']=records.body
-    files['state/'+name+'.face']=records.face
+    if(jsonOnly())files['state/'+name+'.face.json']=(await editableFace(ctx)).bytes
+    else files['state/'+name+'.face']=records.face
     const saved=await download(zipSync(files,{level:0}),name+'-assembly.zip','application/zip')
     if(saved&&!files['project.json'])ctx.notify('Assembly exported. Save the editable project separately to keep imported sources.')
     return saved

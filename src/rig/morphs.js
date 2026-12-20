@@ -1,5 +1,12 @@
+import {expressionNames} from '../character/expressions.js'
 import epicTables from '../epic/tables.js'
-const poses=epicTables['rig/mapping.json']
+const profileOnly=import.meta.env?.HUMANOIT_PROFILE_ONLY
+const poses=profileOnly?expressionNames.map(name=>({name})):epicTables['rig/mapping.json']
+export function mappedPoses(head){
+  if(!profileOnly)return poses
+  if(!head?.mappedExpressions)throw Error('Missing expression calibration. Update the browser character files.')
+  return head.mappedExpressions
+}
 import {gzipSync,gunzipSync} from 'fflate'
 import {LIDS,LASH} from '../head/archive.js'
 export {poses}
@@ -16,6 +23,7 @@ export function poseRaw(rawControls,channels,amount=1){
   return raw
 }
 async function fitBuffer(head,settings,progress){
+  const entries=mappedPoses(head)
   const pose=head.previewPose(settings)
   const neutral=pose(new Float32Array(263))
   const buffer=new ArrayBuffer(bytes)
@@ -24,7 +32,7 @@ async function fitBuffer(head,settings,progress){
   view.setUint32(4,shapeVersion,true)
   view.setUint32(8,poses.length,true)
   view.setUint32(12,shapeStride,true)
-  for(const [i,entry] of poses.entries()){
+  for(const [i,entry] of entries.entries()){
     const dst=new Float32Array(buffer,header+4*i*shapeStride,shapeStride)
     pose(poseRaw(head.rawControls,entry.channels),dst)
     let peak=0

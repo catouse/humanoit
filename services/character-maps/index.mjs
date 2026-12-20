@@ -27,9 +27,14 @@ function bodyMesh(body){
     const [,offset,count]=header.arrays[key]
     return new Type(raw.buffer,start+offset,count)
   }
-  const base=array('base',Float32Array),p=Float32Array.from(base,x=>x*.01)
+  const base=array('base',Float32Array)
   const index=array('baseIndex',Uint32Array),quads=array('quads',Uint32Array)
   const diagonal=array('diagonal',Uint8Array)
+  return shadingMesh({base,quads,diagonal,baseIndex:index})
+}
+
+function shadingMesh({base,quads,diagonal,baseIndex:index}){
+  const p=Float32Array.from(base,x=>x*.01)
   function triangles(skin){
     // The two historical bakes differ in how they split 219 quads. Occlusion
     // used the shortest diagonal, skin uses the archive's quality split.
@@ -84,6 +89,15 @@ async function bake({p,triangles},skin,signal){
     for(let i=0;i<values.length;i++)data[2*i]=Math.round(values[i]*255)
   }
   return validate(data,files[skin?skinKey:aoKey])
+}
+
+// Reuse the local baker on a reconstructed welded surface. The catalog
+// digests verify that both diagonal conventions still match the editor.
+export async function bakeProfileMaps(surface,signal){
+  const mesh=shadingMesh(surface)
+  const ao=await bake(mesh,false,signal)
+  const skin=await bake(mesh,true,signal)
+  return new Map([[aoKey,ao],[skinKey,skin]])
 }
 
 export async function convertMaps({body,outputs,signal,progress=()=>{}}){

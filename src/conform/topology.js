@@ -12,12 +12,19 @@ function indexList(r,count){
   return Uint32Array.from({length:len},()=>r.u32())
 }
 async function topology(slot){
+  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
+    const {converted}=await import('../character/compatibility.js')
+    return converted('layout-'+slot)
+  }
   let meta,ids
   if(slot==='combined'||slot==='body'){
     const a=await assembly(),k=slot+'0'
     ids=slot==='body'?a.bodyIndex0:null
     meta={name:slot+'_lod0_mesh',count:ids?.length||a.counts[0],layout:a[k+'Topology'],uv:a[k+'UV']}
   }else meta=await faceLayout(slot)
+  return decodeLayout(slot,meta,ids)
+}
+export function decodeLayout(slot,meta,ids){
   const uvReader=new Reader(meta.uv),n=uvReader.u32()
   const uv=new Float32Array(n*2)
   for(let i=0;i<n;i++)uv[i*2]=uvReader.float()
@@ -39,7 +46,7 @@ async function topology(slot){
 }
 export function layout(slot){
   if(!Object.hasOwn(slots,slot))throw Error('Choose a template slot')
-  if(!cache.has(slot))cache.set(slot,topology(slot))
+  if(!cache.has(slot))cache.set(slot,topology(slot).catch(e=>{cache.delete(slot);throw e}))
   return cache.get(slot)
 }
 

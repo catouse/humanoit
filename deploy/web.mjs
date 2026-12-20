@@ -34,6 +34,10 @@ export function webServer(download,coffeeOptions,usageOptions){
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405,{Allow:'GET, HEAD'}).end()
       const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
       const key=path==='/'?'index.html':path==='/editor'?'editor.html':path.slice(1)
+      if(key.startsWith('character/')){
+        if(!download?.character)return res.writeHead(404).end()
+        return await download.character(req,res,()=>res.writeHead(404).end())
+      }
       if(key.startsWith('library/')){
         // Stream only catalogued objects. Keep bucket URLs and credentials private.
         const item=download?.library?.(key,req.method)

@@ -3,7 +3,7 @@ import {web} from '../platform/host.js'
 
 export const garmentURL='/api/clothing/nedo/garment'
 export const supportedBackend=backend=>backend==='metal'||backend==='cuda'||backend==='cpu'
-export const canAutoFit=item=>!web||companionEnabled(item.pattern?'garment':'cloth')
+export const canAutoFit=item=>web?companionEnabled(item.pattern?'garment':'cloth'):import.meta.env?.MODE!=='petite'
 
 // Reading a cached solve must never start a device probe. Web pairing
 // supplies a last-known backend to both realms. The local Vite service

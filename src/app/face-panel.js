@@ -1,8 +1,8 @@
+import {directLibrary} from '../platform/library-cache.js'
+import {prepareAtlas} from '../head/tissue/atlas/index.js'
 import {neckFitControls} from '../survey/neck.js'
 import tables from '../epic/tables.js'
 import {atlasKey} from '../../services/package-catalog.mjs'
-import {nativePack} from '../platform/packages.js'
-import {web} from '../platform/host.js'
 import {faceMeasurement} from './selection-properties.js'
 import {faceLibrary} from "./face-library.js"
 import {pairedButton} from './dual-blend.js'
@@ -171,8 +171,15 @@ export function headPanel(ctx){
         info('These expressions drive the illustrated face in Full view.')),
         grouped(head.expressions.filter(c=>supported.includes(c.id)),c=>component(ctx,c,s=>s.head.expression),4))
     }
-    const anatomySetup=info(web&&!nativePack()?'Add Facial anatomy to the selected folder or open the editor with Companion.':'Facial anatomy is required for upper-face tissue simulation.')
-    const install=button('Set up facial anatomy',async()=>{
+    async function withAtlas(action){
+      const state=ctx.s
+      try{
+        await prepareAtlas()
+        if(ctx.s===state&&ctx.tab==='Face'&&ctx.sub==='Expression')return await action()
+      }catch(error){ctx.panel(true);ctx.error(error)}
+    }
+    const anatomySetup=directLibrary?null:info('Facial anatomy is required for upper-face tissue simulation.')
+    const install=directLibrary?null:button('Set up facial anatomy',async()=>{
       install.disabled=true
       try{
         const {ensureModel}=await import('./package-install.js')
@@ -181,13 +188,13 @@ export function headPanel(ctx){
       finally{install.disabled=false}
     },'Download','secondary fill')
     const panel=div('param-body',div('pad stack',titleRow('Preview expression'),presets,target.root,ctx.eyes.control),
-      section(ctx,'Brow motion',!tables[atlasKey]?[anatomySetup,...(web&&!nativePack()?[]:[install])]:[
-        toggle('Simulate upper-face tissue',ctx.s.head.tissue===true,v=>set('tissue',v)),
+      section(ctx,'Brow motion',!directLibrary&&!tables[atlasKey]?[anatomySetup,install]:[
+        toggle('Simulate upper-face tissue',ctx.s.head.tissue===true,v=>v?withAtlas(()=>set('tissue',true)):set('tissue',false)),
         info(ctx.s.head.tissue===true?'Furrow, Question and the Brow muscles sliders contract tissue beneath the skin. Direct rig controls still move joints.':'Brow muscles drive the joint rig. Enable tissue simulation for muscle contraction and sliding.'),
-        button('Inspect anatomy',async()=>{
+        button('Inspect anatomy',()=>withAtlas(async()=>{
           const {tissueView}=await import('./tissue-view.js')
           tissueView(ctx)
-        },'Bone','secondary fill'),
+        }),'Bone','secondary fill'),
         button('Fit brow motion from photo',()=>pickBrowMotion(ctx),'Image','secondary fill'),
         info('Use a neutral Front reference, then choose a second photo of the same face making an expression from the same angle. Fitting enables tissue simulation.')
       ],true),

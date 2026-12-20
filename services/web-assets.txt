@@ -145,3 +145,4 @@ thumbs/garments/tourTee-side.webp
 thumbs/garments/tourTee.webp
 thumbs/garments/velvetBand-side.webp
 thumbs/garments/velvetBand.webp
+wizard/fitting-template.png

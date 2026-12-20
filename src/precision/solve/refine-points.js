@@ -9,13 +9,12 @@ import {folded,step} from './step.js'
 import {sweep} from './expression-sweep.js'
 
 const regions=new Set(['Cheeks','Forehead','Chin','Jaw'])
-const radius=20 // mm in the welded template
-const separation=radius*.5
 
 // Pick broad, coherent errors. Isolated spikes in a scan are poor targets.
 // Project onto the surface normal so tangential registration error does
 // not pull one feature sideways to meet another.
-function patches(rows,guards,budget){
+function patches(rows,guards,budget,radius){
+  const separation=radius*.5
   const ranked=[]
   for(const row of rows){
     if(Math.abs(row.residual)<.1)continue
@@ -38,10 +37,13 @@ function patches(rows,guards,budget){
   return selected
 }
 
-export function refinePoints({data,pose,head,sampleHead=head,bvh,rig}){
+export function refinePoints({data,pose,head,sampleHead=head,bvh,rig,mode='broad',vault}){
+  const radius=vault?38:mode==='fine'?12:20
+  const travel=vault?8:1.2
   const nearest=measureSurface(bvh)
   const initial=pose(sampleHead).slice(),start=pose(head).slice()
-  const {samples,candidates}=fitSamples(data,initial,nearest)
+  const {samples:skin,candidates}=fitSamples(data,initial,nearest)
+  const samples=vault?[...skin,...vault]:skin
   const measure=p=>samples.map(s=>{
     const u=point(p,s.i),hit=nearest(u)
     return {...s,distance:hit.distance,residual:hit.target.sub(u).dot(hit.normal),axis:hit.normal}
@@ -52,7 +54,7 @@ export function refinePoints({data,pose,head,sampleHead=head,bvh,rig}){
   const layer=head.precision??{version:1,strength:1,points:{}}
   if(layer.version!==1||layer.strength===0)return skip('Inactive precision layer')
   const authored=Object.keys(layer.points).map(Number)
-  const budget=Math.min(64,maxPoints-authored.length)
+  const budget=Math.min(mode==='fine'?128:64,maxPoints-authored.length)
   if(budget<=0)return skip('Precision point limit reached')
 
   const locked=new Set([...smoothingPins(rig,head),...authored])
@@ -61,12 +63,12 @@ export function refinePoints({data,pose,head,sampleHead=head,bvh,rig}){
   for(let i=0;i<HEAD;i++)if(!relaxWeight(data.anchor,i))locked.add(i)
   // Leave a full kernel radius to regions this solve does not model.
   // Anchor labels are fixed independently of the registration or residual.
-  for(const {i,name} of candidates)if(!regions.has(name))locked.add(i)
+  for(const {i,name} of candidates)if(vault||!regions.has(name))locked.add(i)
   const guards=Array.from(locked,i=>point(data.anchor,i))
-  const train=rows.filter(s=>!s.hold&&regions.has(s.name)&&s.distance<4&&
+  const train=rows.filter(s=>!s.hold&&(vault?['Crown','Back'].includes(s.name):regions.has(s.name))&&s.distance<(vault?16:4)&&
     s.normal.dot(s.axis)>.65&&rig.canDetail(s.i)&&!locked.has(s.i))
   for(const s of train)s.center=point(data.anchor,s.i)
-  const handles=patches(train,guards,budget)
+  const handles=patches(train,guards,budget,radius)
   if(!handles.length)return skip('No coherent accessible residual patches')
 
   // Add only new handles. Inherit any existing field at their centers
@@ -100,7 +102,7 @@ export function refinePoints({data,pose,head,sampleHead=head,bvh,rig}){
     penalty.forEach(([a,b],k)=>{col[train.length+k]=j===a?.5:j===b?-.5:0})
     return col
   })
-  const dx=step(cols,rhs,x,handles.map(()=>({lo:-1.2,hi:1.2})),.45)
+  const dx=step(cols,rhs,x,handles.map(()=>({lo:-travel,hi:travel})),.45)
   const loss=p=>train.reduce((v,s)=>v+nearest(point(p,s.i)).distance**2,0)
   const oldLoss=loss(start)
   for(const scale of [1,.5,.25]){
@@ -114,7 +116,7 @@ export function refinePoints({data,pose,head,sampleHead=head,bvh,rig}){
       peakMm=Math.max(peakMm,d)
       if(locked.has(i))protectedMm=Math.max(protectedMm,d)
     }
-    if(peakMm>1.5||protectedMm>.01||loss(p)>=oldLoss)continue
+    if(peakMm>travel*1.25||protectedMm>.01||loss(p)>=oldLoss)continue
 
     // Validate once, after choosing the step on training samples only.
     const after=validationStats(measure(p)),regressions=regionalRegressions(before,after)

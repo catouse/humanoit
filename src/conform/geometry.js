@@ -1,6 +1,6 @@
 // Read geometry only. Materials, external resources, scripts and animation
 // tracks in an artist's file are never needed for point correspondence.
-import {Matrix4,Vector3,Quaternion} from 'three'
+import {Matrix4,Vector3,Quaternion,ShapeUtils,Vector2} from 'three'
 const maxPoints=800000,maxCorners=4800000
 function valid(ok,text){if(!ok)throw Error(text)}
 function check(mesh,pointLimit=maxPoints,cornerLimit=maxCorners){
@@ -16,9 +16,50 @@ function index(str,n,allowEmpty=false){
   valid(Number.isInteger(i)&&i!==0&&Math.abs(i)<=n,'Invalid OBJ index')
   return i<0?n+i:i-1
 }
+// Project along the dominant component of the polygon normal. Keep the
+// original fan for convex faces, including the template's existing diagonals.
+function concaveFaces(points,ids){
+  let x=0,y=0,z=0,scale=0
+  for(let j=0,k=ids.length-1;j<ids.length;k=j++){
+    const a=ids[k]*3,b=ids[j]*3
+    const dx=points[a]-points[b],dy=points[a+1]-points[b+1],dz=points[a+2]-points[b+2]
+    scale=Math.max(scale,dx*dx+dy*dy+dz*dz)
+    x+=(points[a+1]-points[b+1])*(points[a+2]+points[b+2])
+    y+=(points[a+2]-points[b+2])*(points[a]+points[b])
+    z+=(points[a]-points[b])*(points[a+1]+points[b+1])
+  }
+  // Near-collinear template vertices have no stable projection. Preserve
+  // the original diagonal for those and for folded, non-planar faces.
+  const normal=[x,y,z],length=Math.hypot(x,y,z)
+  if(!(length>scale*1e-6))return null
+  const magnitude=normal.map(Math.abs)
+  const axis=magnitude.indexOf(Math.max(...magnitude))
+  const a=(axis+1)%3,b=(axis+2)%3
+  const sign=Math.sign(normal[axis])
+  const n=ids.length
+  for(let j=0;j<n;j++){
+    const i0=ids[(j+n-1)%n]*3,i1=ids[j]*3,i2=ids[(j+1)%n]*3
+    const turn=(points[i1+a]-points[i0+a])*(points[i2+b]-points[i1+b])-
+      (points[i1+b]-points[i0+b])*(points[i2+a]-points[i1+a])
+    if(turn*sign>=0)continue
+    const first=ids[0]*3,tolerance=1e-5*Math.sqrt(scale)*length
+    for(const id of ids){
+      const k=id*3
+      const distance=x*(points[k]-points[first])+y*(points[k+1]-points[first+1])+z*(points[k+2]-points[first+2])
+      if(Math.abs(distance)>tolerance)return null
+    }
+    const contour=ids.map(i=>new Vector2(points[i*3+a],points[i*3+b]))
+    const triangles=ShapeUtils.triangulateShape(contour,[])
+    if(triangles.length!==n-2)return null
+    // Earcut emits counter-clockwise corners on the projected plane.
+    if(sign<0)for(const tri of triangles)tri.reverse()
+    return triangles
+  }
+  return null
+}
 export function readOBJ(input){
   const s=typeof input==='string'?input:new TextDecoder().decode(input)
-  const p=[],uv=[],faces=[],tex=[]
+  const p=[],uv=[],faces=[],tex=[],ids=[],coords=[]
   let name='',start=0,first=-1
   // Single-pass line scanner avoids allocating a second list of all strings.
   while(start<s.length){
@@ -41,20 +82,29 @@ export function readOBJ(input){
       if(first===0&&name==='Fitted body'&&faces.length)break
       if(first<0)first=p.length
     }else if(row[0]==='f'){
-      valid(row.length>=4&&row.length<4096&&faces.length<maxCorners,'Invalid or oversized OBJ polygon.')
-      let a,b,u,v
+      const n=row.length-1
+      valid(n>=3&&row.length<4096&&faces.length+3*(n-2)<=maxCorners,'Invalid or oversized OBJ polygon.')
+      ids.length=coords.length=0
       for(let j=1;j<row.length;j++){
         const [pos,coord]=row[j].split('/')
-        const id=index(pos,p.length/3),tx=index(coord,uv.length/2,true)
-        if(j===1){a=id;u=tx}
-        if(j>=3){faces.push(a,b,id);tex.push(u,v,tx)}
-        b=id;v=tx
+        ids.push(index(pos,p.length/3))
+        coords.push(index(coord,uv.length/2,true))
+      }
+      const tris=n>3&&concaveFaces(p,ids)
+      if(tris){
+        for(const tri of tris)for(const j of tri){
+          faces.push(ids[j])
+          tex.push(coords[j])
+        }
+      }else for(let j=2;j<n;j++){
+        faces.push(ids[0],ids[j-1],ids[j])
+        tex.push(coords[0],coords[j-1],coords[j])
       }
     }
   }
   return check({format:'OBJ',name,positions:new Float32Array(p),uv:new Float32Array(uv),triangles:new Uint32Array(faces),tex:new Int32Array(tex)})
 }
-const lanes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}
+const lanes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
 const encoding={5120:['getInt8',1,127],5121:['getUint8',1,255],5122:['getInt16',2,32767],5123:['getUint16',2,65535],5125:['getUint32',4,4294967295],5126:['getFloat32',4,1]}
 export function readGLB(bytes,{scan=false}={}){
   // Dense scan inputs are reduced in a temporary worker. Correspondence
@@ -102,8 +152,24 @@ export function readGLB(bytes,{scan=false}={}){
     valid(m.elements.every(Number.isFinite),'Invalid GLB transforms.')
     return world[i]=m
   }
+  // An explicitly selected scene limits which instances can be fitted.
+  // Assets without a default scene keep the existing whole-file selection.
+  const active=new Set()
+  if(raw.scene!==undefined){
+    const scene=raw.scenes?.[raw.scene]
+    valid(Number.isInteger(raw.scene)&&scene&&Array.isArray(scene.nodes??[]),'Invalid default GLB scene.')
+    const pending=[...(scene.nodes??[])]
+    while(pending.length){
+      const i=pending.pop()
+      valid(Number.isInteger(i)&&nodes[i],'Invalid GLB scene node.')
+      if(active.has(i))continue
+      active.add(i)
+      for(const child of nodes[i].children??[])pending.push(child)
+    }
+  }
   const candidates=[]
   for(let i=0;i<nodes.length;i++){
+    if(raw.scene!==undefined&&!active.has(i))continue
     const node=nodes[i],m=raw.meshes?.[node.mesh]
     if(!m)continue
     for(const prim of m.primitives){
@@ -118,14 +184,38 @@ export function readGLB(bytes,{scan=false}={}){
   const {name,i,prim}=candidates.sort((a,b)=>Number(b.main)-Number(a.main)||b.count-a.count)[0]
   const positions=values(prim.attributes.POSITION,3)
   const p=new Vector3(),m=matrix(i)
+  const skin=raw.skins?.[nodes[i].skin],sets=[]
+  for(let s=0;skin&&prim.attributes['JOINTS_'+s]!==undefined&&prim.attributes['WEIGHTS_'+s]!==undefined;s++)
+    sets.push({joints:values(prim.attributes['JOINTS_'+s],4),weights:values(prim.attributes['WEIGHTS_'+s],4)})
   // glTF is always in metres, with Y up. Internal fit coordinates use cm.
-  for(let j=0;j<positions.length;j+=3)p.fromArray(positions,j).applyMatrix4(m).multiplyScalar(100).toArray(positions,j)
+  if(sets.length){
+    // A skinned mesh is drawn where its joints put it. That pose can differ
+    // from the node transform in rotation and scale.
+    valid(sets.every(s=>s.joints.length===4*positions.length/3&&s.weights.length===s.joints.length),'Invalid GLB skin.')
+    const inverse=skin.inverseBindMatrices!==undefined&&values(skin.inverseBindMatrices,16)
+    const bones=skin.joints.map((j,k)=>inverse?new Matrix4().fromArray(inverse,16*k).premultiply(matrix(j)):matrix(j))
+    const q=new Vector3()
+    const held=(j,joint)=>{
+      valid(bones[joint],'Invalid GLB skin.')
+      return p.fromArray(positions,j).applyMatrix4(bones[joint])
+    }
+    for(let j=0,k=0;j<positions.length;j+=3,k+=4){
+      let sum=0
+      q.set(0,0,0)
+      for(const {joints,weights} of sets)for(let d=k;d<k+4;d++)if(weights[d]>0){
+        q.addScaledVector(held(j,joints[d]),weights[d])
+        sum+=weights[d]
+      }
+      // Three.js gives a vertex without weights to its first listed joint.
+      if(!sum){q.copy(held(j,sets[0].joints[k]));sum=1}
+      q.multiplyScalar(100/sum).toArray(positions,j)
+    }
+  }else for(let j=0;j<positions.length;j+=3)p.fromArray(positions,j).applyMatrix4(m).multiplyScalar(100).toArray(positions,j)
   const uv=!scan&&prim.attributes.TEXCOORD_0!=null?values(prim.attributes.TEXCOORD_0,2):new Float32Array(0)
   const triangles=prim.indices!=null?values(prim.indices,1,'index'):Uint32Array.from({length:positions.length/3},(_,i)=>i)
   valid(triangles.length%3===0,'Incomplete triangle in GLB.')
   const tex=scan?new Int32Array(0):uv.length?Int32Array.from(triangles):new Int32Array(triangles.length).fill(-1)
   const joints=new Map()
-  const skin=raw.skins?.[nodes[i].skin]
   if(skin)for(const j of skin.joints){
     const id=nodes[j]?.name
     if(id&&typeof id==='string'){

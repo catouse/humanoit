@@ -46,13 +46,15 @@ if(process.env.COMPANION_BROWSER==='1')test('only rejected face and rig revision
           present:groups.filter(item=>item.id!==window.missing).flatMap(item=>item.outputs)})
         if(url===libraryStatusRoute){
           const item=libraryItems.find(item=>item.revision===options.headers['X-Humanoit'])
+          if(window.pendingFeet?.has(item.id))return Response.json({installed:false})
           return Response.json({installed:true,bytes:item.bytes})
         }
-        const item=characterPackages[window.missing]
+        const item=characterPackages[window.missing]??libraryItems.find(i=>i.revision===options.headers['X-Humanoit'])
         if(url!==item.route||options.method!=='POST'||options.headers['X-Humanoit']!==item.revision)
           throw Error('Unexpected transfer')
         posts.push(item.id)
         if(window.failure)return Response.json({error:failure},{status:400})
+        window.pendingFeet?.delete(item.id)
         window.missing=null
         return new Response(JSON.stringify({verified:true,bytes:item.bytes})+'\n',{headers:{'Content-Type':'application/x-ndjson'}})
       }
@@ -93,4 +95,12 @@ if(process.env.COMPANION_BROWSER==='1')test('only rejected face and rig revision
   assert.deepEqual(await page.evaluate(()=>({checks,manifests,posts})),{
     checks:2,manifests:2,posts:['body','head','head','head','rig','rig']
   })
+  await page.evaluate(()=>{window.pendingFeet=new Set(['footsie2','footsie2-profile'])})
+  await start('body',null)
+  await dialog.getByText('Footsie 2 · Standing study',{exact:true}).waitFor()
+  await dialog.getByText('Footsie 2 · Fitted identity',{exact:true}).waitFor()
+  assert.equal(await page.evaluate(()=>posts.length),6)
+  await button('Download').click()
+  assert.equal(await page.evaluate(()=>window.result.then(r=>r.ready)),true)
+  assert.deepEqual(await page.evaluate(()=>posts.slice(6)),['body','footsie2','footsie2-profile'])
 })

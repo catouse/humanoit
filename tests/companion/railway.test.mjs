@@ -104,3 +104,37 @@ test('publish checks existing objects, writes only missing bytes and verifies th
   await assert.rejects(publish(download),/changed/)
   assert.deepEqual(calls,[])
 })
+
+test('browser character hosting requires an explicit release and verifies even named worker inputs',async t=>{
+  const {characterHost}=await import('../../deploy/character.mjs')
+  const files=Object.fromEntries(['model.json','calibration.bin','pose.student','body.student',
+    'face.student','skinning.student','detail.student','layout.bin','lining.bin','studio/epic.ao',
+    'studio/epic.skin','foot.gz','makeup-Test.gz'].map(key=>[key,{bytes:bytes.length,sha256}]))
+  const revision=createHash('sha256').update(JSON.stringify(files)).digest('hex')
+  const release={version:1,revision,files}
+  assert.equal(hostedDownload(env,manifest).character,undefined)
+  assert.throws(()=>hostedDownload({...env,HUMANOIT_CHARACTER_MANIFEST:'{}'},manifest))
+  assert.equal(typeof hostedDownload({...env,HUMANOIT_CHARACTER_MANIFEST:JSON.stringify(release)},manifest).character,'function')
+  let body=bytes
+  const requests=[]
+  const character=characterHost(release,async(key,method)=>{
+    requests.push([key,method])
+    return new Response(method==='HEAD'?null:body,{headers:{'Content-Length':body.length}})
+  })
+  const server=webServer({character})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const get=(name,method='GET')=>fetch('http://127.0.0.1:'+server.address().port+'/character/'+name,{method})
+  assert.deepEqual(await (await get('manifest.json')).json(),release)
+  for(const name of ['unknown','body.student','a'.repeat(64)])assert.equal((await get(name)).status,404)
+  assert.equal(requests.length,0)
+  assert.equal((await get(sha256,'HEAD')).status,200)
+  assert.equal(await (await get(sha256)).text(),bytes.toString())
+  assert.equal(await (await get('pose.student')).text(),bytes.toString())
+  assert.deepEqual(requests,['HEAD','GET','GET'].map(method=>['character/'+sha256,method]))
+  body=Buffer.alloc(bytes.length)
+  assert.equal((await get('model.json')).status,502)
+  body=Buffer.alloc(1)
+  assert.equal((await get(sha256)).status,502)
+})

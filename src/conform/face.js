@@ -53,6 +53,13 @@ export async function conformFace(b,settings,input,options={}){
   return {snapshot,templateFit,transforms,diagnostics}
 }
 export async function bakeFace(b,fit,name){
+  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
+    const {writeScanFace}=await import('../state/scan-face.js')
+    const bytes=writeScanFace(fit.snapshot),format='humanoit-face-fit'
+    const {head}=await readIdentity(b,'face',bytes,{format,name})
+    if(fit.templateFit)head.templateFit=fit.templateFit
+    return {head,bytes,name,format}
+  }
   // Reuse the native DNA writer and import validator. The only persisted
   // mesh attachment is the validated DNA. A project stores region variables
   // separately so detail can be attenuated or blended after reopening.

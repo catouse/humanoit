@@ -122,7 +122,7 @@ export function controlCatalog(ctx,changes=[]){
         })
       }
     }
-    if(!ctx.fixed&&ctx.runtime?.athletic)fields('bodyDetail','Definition',[
+    if(!ctx.fixed&&(ctx.runtime?.root?.definitionField||ctx.runtime?.athletic))fields('bodyDetail','Definition',[
       {id:'muscleDefinition',label:'Muscle definition',min:0,max:100,unit:'%'}
     ],s.detail)
     const {native,presets,rawNames}=b
@@ -190,6 +190,15 @@ export function controlCatalog(ctx,changes=[]){
   if(b.head){
     const h=s.head
     fields('head','Head parameters',headFields,h)
+    // Same local Z rotations as Posture. These travel with the body pose.
+    if(s.engine==='epic')for(const [id,label] of [['neck_01','Lower neck'],['neck_02','Upper neck'],['head','Head pitch']]){
+      const value=s.angles?.[id]?.[2]??0
+      add('posture','Neck and head pitch',{id,label,min:Math.min(-25,value),max:Math.max(25,value),unit:'°',step:.1},value,v=>{
+        const angles=s.angles??={},[x,y]=angles[id]??[0,0]
+        if(x||y||v)angles[id]=[x,y,v]
+        else delete angles[id]
+      },!!(locked||ctx.motion?.active||ctx.motion?.dynamic))
+    }
     for(const c of neckFitControls)add('neckFit','Neck fit',c,h.neckFit?.[c.id]??0,v=>{
       if(v)(h.neckFit??={})[c.id]=v
       else if(h.neckFit){

@@ -1,3 +1,5 @@
+import {triangulate,applyLayout} from '../character/surface.js'
+import {direct,readComponent} from '../character/direct.js'
 import {readRuntime} from './package-reader.js'
 import {applySkin4,topology} from '../math/mesh.js'
 
@@ -9,8 +11,12 @@ async function decompress(buf) {
   const {gunzipSync}=await import('fflate')
   return gunzipSync(buf).buffer
 }
-export async function readEpic({bytes,onProgress=()=>{}}={}) {
-  const compressed=bytes||await readRuntime('epic/form-v1.bin',{onProgress:p=>onProgress(.72*p)})
+export async function readEpic({bytes,onProgress=()=>{},root,signal}={}) {
+  if(direct)return configure(await readComponent('body',signal),onProgress)
+  return configure(await readArchive(bytes,onProgress,root,signal),onProgress)
+}
+async function readArchive(bytes,onProgress,root,signal){
+  const compressed=bytes||await readRuntime('epic/form-v1.bin',{root,signal,onProgress:p=>onProgress(.72*p)})
   onProgress(.74)
   const buffer=await decompress(compressed),view=new DataView(buffer)
   if(view.getUint32(0)!==0x46524d41) throw new Error('Invalid body archive')
@@ -22,15 +28,17 @@ export async function readEpic({bytes,onProgress=()=>{}}={}) {
   for(const [key,[type,offset,count]] of Object.entries(data.arrays)){
     data[key]=new types[type](buffer,start+offset,count)
   }
+  return data
+}
+function configure(data,onProgress){
   const {quads,base,baseIndex,regionNames,vertexCount}=data
-  const indices=new Uint32Array(6*quads.length/4)
-  for(let i=0,j=0;i<quads.length;i+=4,j+=6){
-    const flip=data.diagonal?.[i>>2]||0
-    indices[j]=quads[i];indices[j+1]=quads[i+1];indices[j+2]=quads[i+2+flip]
-    indices[j+3]=quads[i+flip];indices[j+4]=quads[i+2];indices[j+5]=quads[i+3]
-  }
+  const indices=triangulate(quads,data.diagonal)
   data.indices=indices
   data.triangles=Uint32Array.from(indices,i=>baseIndex[i])
+  if(data.layoutBytes){
+    applyLayout(data,data.layoutBytes)
+    delete data.layoutBytes
+  }
   data.anchor=Float32Array.from(base,x=>x*.01)
   data.regions=Object.fromEntries(regionNames.map((name,i)=>[name,Float32Array.from(data.masks.subarray(i*vertexCount,(i+1)*vertexCount),w=>w/255)]))
   data.topology=topology(vertexCount,data.triangles)

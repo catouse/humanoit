@@ -1,7 +1,12 @@
+import {lipRims} from '../head/lip-shape.js'
 import {customFaceCurves} from '../conform/custom/curves.js'
 
 const keys=['upper','innerUpper','innerLower','lower']
-const curve=name=>customFaceCurves.find(c=>c.name==='crv_lip_'+name).indices
+function curve(name){
+  const entry=customFaceCurves.find(c=>c.name==='crv_lip_'+name)
+  if(!entry)throw Error('Lip alignment requires the fitting package.')
+  return entry.indices
+}
 const sampleCount=24
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const angle=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])
@@ -44,11 +49,15 @@ function target(trace){
 // the upper lip stays with the maxilla when the lower lip follows the jaw.
 function paths(rig){
   const mirror=p=>[...p.slice(1).reverse().map(i=>rig.mirrorVertex(i)),...p]
+  const rims=import.meta.env?.HUMANOIT_PROFILE_ONLY?lipRims:{
+    upper:[...curve('philtrum_l')].reverse().slice(0,-1).concat(curve('upper_outer_l')),
+    lower:curve('lower_outer_l')
+  }
   return [
-    mirror([...curve('philtrum_l')].reverse().slice(0,-1).concat(curve('upper_outer_l'))),
+    mirror(rims.upper),
     mirror([2905,3283,3279,3272,3273,3264,3259,3253,3248,3234,3197,3183,6135]),
     mirror([12691,3421,3414,3413,3409,3405,3401,3397,3389,3378,3353,3343,6135]),
-    mirror(curve('lower_outer_l'))
+    mirror(rims.lower)
   ]
 }
 

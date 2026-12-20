@@ -41,7 +41,7 @@ export function extendSeam(b,known,detail,iterations=3,rings=12,weight=1.5){
   return out
 }
 
-function selection(table,known,body){
+export function selection(table,known,body){
   // Project each lower-resolution sample to the highest-weight available
   // corner in the full-resolution model, one observation per vertex.
   const used=new Uint8Array(known.length),ids=table.ids2,w=table.w2
@@ -64,7 +64,14 @@ export function templateSolver(b){
       for(let k=0;k<3;k++)target[3*v+k]=positions[i+k]
     }
     const body=positions.length===30455*3&&known.subarray(24049).every(Boolean)
-    const selected=flags&1?selection(await assembly(),known,body):known
+    let selected=known
+    if(flags&1){
+      if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
+        const {converted}=await import('../character/compatibility.js')
+        const points=await converted('samples')
+        selected=points[body?'body':'combined']
+      }else selected=selection(await assembly(),known,body)
+    }
     const samples=[]
     for(let i=0;i<selected.length;i++)if(selected[i])samples.push(i)
     if(samples.length<3)throw Error('The selected template mask has too few corresponding vertices.')

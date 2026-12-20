@@ -1,3 +1,4 @@
+import {prepareAtlas} from '../../head/tissue/atlas/index.js'
 import {browMuscles} from '../../head/brow-muscles.js'
 import {browEnvelope,browStyle} from '../../portrait/brows.js'
 import {projector} from '../../portrait/attachment.js'
@@ -151,6 +152,7 @@ export async function fitBrowMotion(ctx,state,input={},progress=async()=>{}){
     return skip('Clear existing joint-based brow controls before fitting muscle motion.')
   const other={...original}
   for(const id of muscles)delete other[id]
+  await prepareAtlas()
   const head={...state.head,tissue:true,expression:other}
   const rest={positions:ctx.body.anchor}
   const pose=h=>rig.apply(rest,h).head.anchor

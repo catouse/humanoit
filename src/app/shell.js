@@ -175,7 +175,7 @@ export function shell(ctx){
     syncTool()
     const footer=div('rail-footer')
     if(ctx.tab==='Body'&&ctx.s.engine==='epic'){
-      const pose=select('Pose',poseChoices(ctx.body.poses),ctx.s.pose,k=>ctx.setPose(k),'slim')
+      const pose=select('Pose',poseChoices(ctx.body.poses),ctx.s.pose,k=>ctx.setPose(k),'slim pose-picker')
       footer.append(span('footer-label',icon('PersonStanding',16),'Pose'),pose)
     }else if(ctx.tab==='Eyes'){
       footer.append(button('Frame both eyes',()=>ctx.focus('eyes',true,'both'),'Focus','secondary fill'))
@@ -277,7 +277,7 @@ export function shell(ctx){
     status.hidden=ctx.comparing||!status.textContent
     pressed(drawer,gallery.offsetWidth>0)
     pressed(props,inspector.root.offsetWidth>0)
-    const pose=$('select[aria-label=Pose]',editor)
+    const pose=$('.pose-picker select',editor)
     if(pose){
       if(ctx.s.pose==='sitting'&&!pose.querySelector('option[value="sitting"]')){
         pose.add(attr(new Option(ctx.body.poses.sitting,'sitting'),{hidden:'',disabled:''}))

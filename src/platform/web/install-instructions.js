@@ -1,4 +1,4 @@
-export const companionPurpose='Once installed on your computer, it prepares character files and uses your GPU for cloth simulation and 3D hair generation when supported.'
+export const companionPurpose='It uses your GPU for cloth simulation and 3D hair generation when supported.'
 
 // Use the exact same locally constructed, hash-pinned command for both choices.
 export function installInstructions({terminal,command},origin){

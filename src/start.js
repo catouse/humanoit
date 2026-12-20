@@ -1,7 +1,6 @@
 import {startUsage} from './platform/web/usage.js'
 
-// Check for the licensed local pack before evaluating any dependent modules.
-// A standalone build must still explain what is needed without a failed boot.
+// Load the character before evaluating workspace modules that depend on it.
 const entries={
   editor:async choice=>(await import('./app/editor.js')).start(choice),
   body:()=>import('./main.js'),
@@ -10,9 +9,14 @@ const entries={
 }
 async function start(){
   const entry=document.querySelector('#app[data-entry]').dataset.entry
+  if(entry==='editor'){
+    const {initLocale}=await import('./app/i18n/editor-locale.js')
+    await initLocale()
+  }
   const web=import.meta.env.MODE==='web'
   const editorReady=web&&entry==='editor'?startUsage():undefined
   if(web&&entry==='editor'){
+    await import('./platform/web/companion.js')
     const {openProjectStore}=await import('./platform/web/project-store.js')
     await openProjectStore()
   }
@@ -38,14 +42,28 @@ async function start(){
     const workspace=choice?.file?{file:choice.file,folderId:choice.folderId}:choice?.id?{id:choice.id}:choice?.fresh?{draft:true,fresh:true}:null
     history.replaceState(workspace?{workspace}:history.state,'',(web&&!location.pathname.endsWith('/editor')?'./editor.html':'./editor')+location.search+location.hash)
   }
+  if(import.meta.env.HUMANOIT_PROFILE_ONLY){
+    const {prepareLocalFiles}=await import('./character/compatibility.js')
+    await prepareLocalFiles()
+  }
   if(web){
     const {openWebWorkspace}=await import('./platform/web/start.js')
-    await openWebWorkspace(entry)
-  }
+    const {setPackageInventory}=await import('./platform/pack-reader.js')
+    setPackageInventory([])
+    if(!await openWebWorkspace(entry))return
+  }else if(!await prepareLocalCharacter())return
+  await entries[entry](choice)
+  if(document.documentElement.dataset.ready==='true')editorReady?.()
+}
+
+async function prepareLocalCharacter(){
   try{
     // Verify once per workspace launch, without hashing the whole pack again
     // for every worker that requests tables.
-    if(!web){
+    if(import.meta.env.HUMANOIT_PROFILE_ONLY){
+      const {setPackageInventory}=await import('./platform/pack-reader.js')
+      setPackageInventory([])
+    }else{
       const {characterBase,missingCharacter}=await import('../services/character-catalog.mjs')
       const {packageBase}=await import('../services/package-catalog.mjs')
       const [response,inventory]=await Promise.all([
@@ -71,26 +89,22 @@ async function start(){
       <p>This edition of Humanoit needs a licensed character pack. The pack is stored separately from the editor.</p>
       <p>Choose Set up packages to download missing character files.</p>
       <button type="button">Try again</button> <a href="./licenses/index.html">Licenses and credits</a>`
-    if(web)panel.querySelectorAll('p')[1].textContent='Reconnect the local character pack and check its Runtime and Tables folders.'
     const retry=panel.querySelector('button')
     retry.onclick=()=>location.reload()
-    if(!web){
-      const setup=document.createElement('button')
-      setup.type='button'
-      setup.textContent='Set up packages'
-      setup.onclick=async()=>{
-        try{
-          const {characterSetup}=await import('./app/character-setup.js')
-          if((await characterSetup({startup:true}))?.coreReady)location.reload()
-        }catch(error){panel.querySelectorAll('p')[1].textContent=error.message}
-      }
-      retry.before(setup)
+    const setup=document.createElement('button')
+    setup.type='button'
+    setup.textContent='Set up packages'
+    setup.onclick=async()=>{
+      try{
+        const {characterSetup}=await import('./app/character-setup.js')
+        if((await characterSetup({startup:true}))?.coreReady)location.reload()
+      }catch(error){panel.querySelectorAll('p')[1].textContent=error.message}
     }
+    retry.before(setup)
     const app=document.querySelector('#app')
     app.replaceChildren(panel)
-    return
+    return false
   }
-  await entries[entry](choice)
-  if(document.documentElement.dataset.ready==='true')editorReady?.()
+  return true
 }
 start()

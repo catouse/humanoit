@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {triangle} from './scan-fixture.mjs'
-import {previewSlots} from '../../src/wizard/model.js'
+import {fittingTemplateId,previewSlots} from '../../src/wizard/model.js'
 
 // WIZARD_BROWSER=1 node --test tests/wizard/recovery.test.mjs
 async function fixture(t){
@@ -12,10 +12,13 @@ async function fixture(t){
       export * from './src/wizard/controller.js'
       export {assistantRecovery} from './src/app/assistant-recovery.js'
       export {headFit} from './src/automation/headfit.js'
+      export {headOrbit} from './src/precision/solve/head-orbit.js'
+      export {SphereGeometry} from 'three'
+      export {MeshBVH} from 'three-mesh-bvh'
       export {loadWizard,saveWizard} from './src/wizard/storage.js'
     `,resolveDir:process.cwd()},
     format:'esm',bundle:true,write:false,define:{'import.meta.env.DEV':'false'},
-    external:['../automation/review-capture.js','./local-hair.js','./photo-fit.js','./portrait-fit.js','../app/precision-reference.js','./controls.js']
+    external:['../automation/review-capture.js','./local-hair.js','./photo-fit.js','./portrait-fit.js','../app/precision-reference.js']
   })
   const browser=await chromium.launch({channel:'chrome',headless:true})
   t.after(()=>browser.close())
@@ -24,6 +27,8 @@ async function fixture(t){
   await context.route('**/*',route=>{
     const path=new URL(route.request().url()).pathname
     if(path==='/')return route.fulfill({body:'<title>Wizard recovery</title>',contentType:'text/html'})
+    if(path==='/wizard/fitting-template.png')return route.fulfill({contentType:'image/png',
+      body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+3jzbsQAAAABJRU5ErkJggg==','base64')})
     if(path==='/controller.js')return route.fulfill({body:bundle.outputFiles[0].text,contentType:'text/javascript'})
     // Simulate a local solve paused mid-calculation, without any model or project.
     if(path==='/photo-fit.js')return route.fulfill({contentType:'text/javascript',body:`
@@ -287,6 +292,35 @@ if(process.env.WIZARD_BROWSER==='1'){
     assert.match(result.replaced,/wizard changed/)
   })
 
+  test('new and legacy wizards expose the fixed template without resetting existing fits',async t=>{
+    const f=await fixture(t)
+    const {page,saved,poll,command,wizardId}=f
+    const review=await prepareViews(f)
+    assert.equal(review.nodes.previews.outputs.template,fittingTemplateId)
+    await f.dispatch({type:'approve',nodeId:'previews'})
+    await f.dispatch({type:'progress',nodeId:'body',summary:'Checking posture'})
+    const previous=await saved()
+    await page.evaluate(async id=>{
+      const {loadWizard,saveWizard}=await import('/controller.js')
+      const {state}=await loadWizard()
+      const legacy=structuredClone(state)
+      delete legacy.nodes.previews.outputs.template
+      delete legacy.images[id]
+      legacy.revision++
+      await saveWizard(state,legacy)
+    },fittingTemplateId)
+    await page.reload()
+    const {state}=await poll()
+    assert.deepEqual(state.nodes,previous.nodes)
+    assert.deepEqual(state.images,previous.images)
+    assert.equal(state.revision,previous.revision+2)
+    const {image}=await command(page,'image',{wizardId,imageId:fittingTemplateId})
+    assert.equal(image.mimeType,'image/png')
+    assert.ok(image.data.startsWith('iVBOR'))
+    await page.reload()
+    assert.deepEqual((await poll()).state,state)
+  })
+
   test('legacy completed previews migrate once, preserving rejected views and downstream work',async t=>{
     const f=await fixture(t)
     const {page,poll,saved}=f
@@ -425,13 +459,19 @@ if(process.env.WIZARD_BROWSER==='1')test('approval starts a single enabled head 
   await assert.rejects(update(scanned.revision,{type:'scan',nodeId:'head'}),/already available/)
   await assert.rejects(update(scanned.revision,{type:'progress',nodeId:'head',status:'done'}),/3D surface/)
   const head=await page.evaluate(async wizardId=>{
-    const {snapshot,headFit}=await import('/controller.js')
+    const {snapshot,headFit,headOrbit,SphereGeometry,MeshBVH}=await import('/controller.js')
+    const g=new SphereGeometry(1,32,16).scale(70,110,90).translate(0,-5,-45)
+    const scan=new MeshBVH(g),data={triangles:g.index.array}
+    const p=g.attributes.position.array.map((v,i)=>(v+[0,1602,55][i%3])/1000)
+    const registration={rms:1.3,matrix:[1]}
     const file=snapshot().nodes.head.scanFile
     const ctx={origin:{},s:{engine:'epic',head:{preset:'neutral'}},snapshot(){return structuredClone(this.s)},edit(fn){fn(this.s)}}
     const report={All:{n:5,mean:.42,p90:.82,withinMm:{'0.5':2,'1':5,'2':5}}}
     const motion={channel:'blink',steps:101,extraPoses:16,flaggedSteps:0,threshold:.07,flags:[],
       worst:{expression:'smile',measured:6,vertices:[0,1,2],low:0,reversed:0,degenerate:0,min:.81}}
-    const worker=async(_ctx,_file,_item,args)=>args.marks?{rms:1.3,fit:{head:{preset:'neutral',changed:true},
+    const worker=async(_ctx,_file,item,args)=>item.verify?
+      (item.frozen===registration?{...headOrbit(data,scan,p),registration,rms:1.3}:null):
+      args.marks?{...headOrbit(data,scan,p,p),registration,rms:1.3,fit:{head:{preset:'neutral',changed:true},
       report:{history:[{},{}],samples:95,excludedSamples:1,limits:[],controls:8,stop:'ok',
         review:{initial:report,sliders:report,final:report,regressions:[],normalWarnings:0,
           guardMotion:null,refinement:null,addedPoints:0,safetyFlags:[],motion}}}}:{sha256:'synthetic'}
@@ -439,15 +479,24 @@ if(process.env.WIZARD_BROWSER==='1')test('approval starts a single enabled head 
     const call=(name,args)=>headFit(ctx,'humanoit_'+name,args,{guard(){},signal:new AbortController().signal},
       {id:'test',readMesh:async()=>new File(['mock'],file)},worker,encode)
     const {overviewId}=await call('head_overview',{file,wizardId,turn:0})
-    const {fitId}=await call('fit_head',{overviewId,marks:Array(7).fill([400,400])})
+    const {fitId,image,orbit}=await call('fit_head',{overviewId,marks:Array(7).fill([400,400]),intensive:true})
+    if(!image.data||orbit.angles.length!==42)throw Error('Missing diagnostics')
     await call('apply_head_fit',{fitId})
     if(!ctx.s.head.changed)throw Error('No edit applied')
+    const revision=snapshot().revision
+    ctx.s.head.laterEdit=true
+    const check=await call('verify_head',{overviewId})
+    if(check.orbit.before||check.orbit.after.measured!==42||snapshot().revision!==revision||!ctx.s.head.laterEdit)
+      throw Error('Expected a read-only recheck in the original frame')
     return snapshot().nodes.head
   },wizardId)
   assert.equal(head.surface.decision,'applied')
   assert.equal(head.surface.blinkSteps,101)
   assert.equal(head.surface.meanMm,.42)
   assert.ok(head.outputs['scan-view'])
+  assert.ok(head.outputs['scan-orbit'])
+  assert.equal(head.surface.orbit.after.measured,42)
+  assert.equal(head.surface.orbit.angles,undefined)
   await page.reload()
   assert.deepEqual((await poll()).state.nodes.head,head)
   assert.equal(calls.length,2)

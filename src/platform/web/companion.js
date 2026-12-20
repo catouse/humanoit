@@ -1,3 +1,4 @@
+import {requiresUpdate} from './companion-compatibility.js'
 import {supportsPackageRoute} from '../../../services/package-catalog.mjs'
 import {companionCommand} from './install-command.js'
 import {companionPurpose} from './install-instructions.js'
@@ -127,7 +128,7 @@ export function createConnection(){
     clear()
     await Promise.all([revoke(previous),forgetGrant(previous?.id)])
   }
-  const enabled=key=>validGrant(grant)&&!!services[key]?.available
+  const enabled=key=>validGrant(grant)&&!!services[key]?.available&&!requiresUpdate(key,services[key])
   async function sessionOnly(current){
     if(current?.expires!==null)return
     const result=await send('/v1/session',current.token,{method:'POST',signal:AbortSignal.timeout(3000)})
@@ -217,13 +218,15 @@ export function createConnection(){
       return {running:false,connected:false,reason:offline()}
     }
   }
-  async function prompt(key,signal,startup){
+  async function prompt(key,signal,startup,migration){
     const controller=new AbortController()
     const close=signal?AbortSignal.any([signal,controller.signal]):controller.signal
     let connecting=false
     try{
       const [{showCompanion},installation]=await Promise.all([import('../../app/companion-dialog.js'),installer()])
-      const [title,description]=features[key]
+      const [title,description]=migration&&key==='packages'
+        ?['Open older project','Connect once to read this character’s original format. Companion checks for local DNA files first. The editor keeps the original project unchanged.']
+        :features[key]
       return await showCompanion({feature:{key,title,description},...installation,signal:close,startup,access,
         remember,returning:grant&&(grant.expires===null?'saved':'session'),
         setRemember:enabled('connection')?undefined:setRemember,
@@ -256,9 +259,11 @@ export function createConnection(){
       })
     }finally{controller.abort()}
   }
-  async function ensure(key,{signal,interactive=true,startup=false}={}){
+  async function ensure(key,{signal,interactive=true,startup=false,migration=false,report=()=>{}}={}){
     if(!Object.hasOwn(features,key)||signal?.aborted)return false
-    if(!interactive&&!enabled(key)&&key!=='packages'&&key!=='connection'&&key!=='mcp')return false
+    // Wizard permissions survive reloads, but the capability cache does not.
+    // Allow a status check with an existing grant, never a silent new pairing.
+    if(!interactive&&!enabled(key)&&!['packages','connection','mcp','wizard'].includes(key))return false
     await Promise.all([restore(),access.ready])
     if(signal?.aborted)return false
     if(grant&&!validGrant(grant)){
@@ -270,24 +275,37 @@ export function createConnection(){
     if(pending){
       if(!interactive)return false
       const ok=await pending
-      return ok&&ensure(key,{signal,interactive,startup})
+      return ok&&ensure(key,{signal,interactive,startup,migration,report})
     }
-    if(grant){
-      const result=await status(key,signal??new AbortController().signal)
-      if(result.available)return true
+    if(grant)await status(key,signal??new AbortController().signal)
+    if(signal?.aborted)return false
+    if(!services[key]?.available&&!requiresUpdate(key,services[key])){
+      if(!interactive||signal?.aborted)return false
+      if(!pending)pending=prompt(key,signal,startup,migration).finally(()=>{pending=null})
+      if(!await pending)return false
     }
-    if(!interactive||signal?.aborted)return false
-    if(!pending)pending=prompt(key,signal,startup).finally(()=>{pending=null})
-    return await pending&&enabled(key)&&!signal?.aborted
+    if(signal?.aborted||!grant)return false
+    if(!requiresUpdate(key,services[key]))return enabled(key)
+    if(!interactive)return false
+    // Never install from a background probe. Recheck the requested capability
+    // after an automatic reload or an explicit manual retry.
+    if(!services.packages)await status('packages',signal??session.signal)
+    while(grant&&!signal?.aborted){
+      const retry=await update(report,signal)
+      if(!grant||signal?.aborted)return false
+      await status(key,signal??session.signal)
+      if(!retry||!requiresUpdate(key,services[key]))return enabled(key)
+    }
+    return false
   }
-  // Run before mounting any files. Refresh the authenticated capabilities
-  // after a service reload, including when the POST response was lost.
-  async function update(report){
-    const {install,sha256}=await installer()
+  // A checksum identifies a download, never a compatibility requirement.
+  async function update(report,signal){
     const current=services.packages
-    if(!install||!current||current.updates==='standalone'||current.release===sha256.slice(0,16))return
+    if(!current||current.updates==='standalone'||!grant)return
+    const {install,sha256}=await installer()
+    if(signal?.aborted||!install||current!==services.packages||!grant||current.release===sha256.slice(0,16))return
     const channel=location.protocol==='http:'?'local':location.origin
-    let reason='This version needs a one-time manual update to enable automatic updates.'
+    let reason='This feature needs a newer Companion. Install the current version to continue.'
     if(current.updates===channel&&grant){
       report('Updating Humanoit Companion…')
       const before=grant
@@ -383,7 +401,7 @@ export function createConnection(){
     schedule(12000)
     signal.addEventListener('abort',()=>{clearTimeout(timer);banner?.remove()},{once:true})
   }
-  return {enabled,ensure,update,request,disconnect,checkNative,setRemember,monitor,installer,backend:key=>services[key]?.backend??lastBackend(key),
+  return {enabled,ensure,request,disconnect,checkNative,setRemember,monitor,installer,backend:key=>services[key]?.backend??lastBackend(key),
     get remember(){return remember},get supportsRemember(){return supportsRemember},get services(){return services},get connected(){return enabled('connection')}}
 }
 

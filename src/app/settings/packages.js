@@ -1,3 +1,5 @@
+import {loopback,hasConversion} from '../../character/compatibility.js'
+import {directLibrary} from '../../platform/library-cache.js'
 import {contentLibrary} from './content.js'
 import {libraryRoute} from '../../../services/content-catalog.mjs'
 import {groups,models} from '../../../services/package-catalog.mjs'
@@ -11,6 +13,17 @@ export function packagesPage(){
   const lifetime=new AbortController(),{signal}=lifetime
   const status=attr(info(''),{role:'status'})
   const hair=hairSetup(signal)
+  if(directLibrary){
+    const library=contentLibrary(signal,true)
+    const content=div('package-list',
+      info('Character files, library items, photo landmarks and facial anatomy download on demand and are cached in this browser.'),
+      library.element,loopback?migrationStatus():null,h('h3','package-section','Native jobs'),
+      info('Use Companion settings to set up portrait hair generation and cloth simulation. Voice baking also needs local speech models and a face mapping.'),
+      hair.card,attr(h('a','','Licenses and credits'),{href:'./licenses/index.html',target:'_blank',rel:'noopener noreferrer'}))
+    return {id:'packages',title:'Packages',scope:'This browser',fields:[],content,
+      aliases:'local assets models hair SAFE-Hair face pose MediaPipe skin footsie feet standing anatomy jewelry accessories',
+      load:()=>{if(web&&currentCompanion()?.connected)return hair.load()},dispose:()=>lifetime.abort()}
+  }
   const list=h('ul','package-inventory')
   const referenceOnly=web&&!nativePack()
   const library=contentLibrary(signal,referenceOnly)
@@ -27,7 +40,8 @@ export function packagesPage(){
   const content=div('package-list',
     div('setting-row',info(referenceOnly?'Character files come from your selected folder. Reopen with Companion to download them.':
       'Download missing files together on this computer.'),prepare),
-    status,library.element,h('h3','package-section','External packages'),list,h('h3','package-section','Portrait hair'),hair.card,
+    status,library.element,h('h3','package-section','External packages'),list,
+    h('h3','package-section','Portrait hair'),hair.card,
     web&&!currentCompanion()?.connected?info('Connect Companion to check setup.'):null,
     h('h3','package-section','Native jobs'),
     info('Voice requires the licensed Speech models and mapping. Cloth uses the separate NeDO setup. '+
@@ -61,4 +75,20 @@ export function packagesPage(){
   if(web)window.addEventListener('humanoit-companion-disconnected',()=>{if(content.isConnected&&!content.closest('[hidden]'))load()},{signal})
   return {id:'packages',title:'Packages',scope:'This computer',fields:[],content,load,dispose:()=>lifetime.abort(),
     aliases:'install local assets models MetaHuman hair SAFE-Hair face pose MediaPipe stockings skin momentum clothing footsie feet standing anatomy textiles jewelry accessories rings anklets'}
+}
+
+function migrationStatus(){
+  const groups=[
+    ['Skin detail',Array.from({length:9},(_,i)=>'native-relief-'+i)],
+    ['Face records',['normals']],
+    ['Template fitting',['samples','layout-combined','passes']],
+    ['Momentum',['body/momentum.fmr','studio/momentum.skin','studio/momentum.ao'].map(k=>'Addons/'+k)],
+    ['Stockings',['contact.txt','stocking-folds.png','stocking-weave.png','stocking-tears.bin'].map(k=>'Addons/stockings/'+k)],
+    ['After Hours','canvas crepe denim flannel fleece jersey leather wool woven'.split(' ').map(k=>'Addons/textiles/'+k+'.png')]
+  ]
+  const missing=groups.filter(([,keys])=>!keys.every(hasConversion)).map(([name])=>name)
+  if(missing.length===groups.length)return null
+  return div('package-list',h('h3','package-section','Optional local resources'),
+    info(missing.length?['Unavailable extras',...missing].join(' · '):'Local compatibility files are ready.'),
+    missing.length?info('Open saved characters normally. To restore optional resources from a previous installation, run npm run projects:migrate and restart the preview.'):null)
 }

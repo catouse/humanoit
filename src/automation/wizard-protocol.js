@@ -1,3 +1,4 @@
+import {detail as headDetail,orbitSummary} from './headfit-protocol.js'
 import {z} from 'zod'
 import {commands as controls} from './controls-protocol.js'
 import {validAsset} from '../platform/project-file.js'
@@ -41,6 +42,12 @@ const apparel=z.object({
   defects:z.array(z.object({revision,verdict,notes:text,closedAt:revision.optional()})),
   decisions:z.array(z.object({revision,decision:z.enum(['approved','rejected','draft']),exceptions:z.array(z.string()).optional()}))
 })
+const fraction=z.number().min(0).max(1)
+const frame=z.tuple([fraction,fraction,fraction]).refine(([,top,chin])=>chin-top>=.2,'Check crown and chin height')
+const pair=z.tuple([frame,frame])
+const headFrame=z.strictObject({front:pair,side:pair}).optional()
+const headVerdict={role:z.enum(['critic','lead']),reviewer:name,verdict,notes:findings,preview:imageId,
+  geometry:findings.optional(),portrait:findings.optional(),motion:findings.optional()}
 const event=z.discriminatedUnion('type',[
   z.strictObject({
     type:z.literal('progress'),nodeId,summary:summary.optional(),agents:z.array(agent).max(32).optional(),
@@ -61,7 +68,8 @@ const event=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('scan'),nodeId:z.enum(['body','head'])}),
   z.strictObject({type:z.literal('fitPhotos'),nodeId:z.enum(['body','head'])}),
   z.strictObject({type:z.literal('fitPortrait'),nodeId:z.literal('head'),
-    stage:z.enum(['skin','complexion','brows','eyes','lighting','lips']),imageId:imageId.optional()}),
+    stage:z.enum(['skin','complexion','brows','eyes','lighting','lips','lip-shape']),imageId:imageId.optional()}),
+  z.strictObject({type:z.literal('headVerdict'),nodeId:z.literal('head'),...headVerdict}),
   z.strictObject({type:z.literal('retainHead'),nodeId:z.literal('head'),reason:z.string().trim().min(1).max(500)}),
   z.strictObject({type:z.literal('fitHair'),nodeId:z.literal('hair')})
 ])
@@ -79,8 +87,9 @@ const node=z.object({
   referenceViews:z.strictObject({front:imageId,side:imageId}).optional(),
   apparel:apparel.optional(),
   nextStep:z.object({label:z.string(),action:z.string()}).optional(),
+  headFrame,headReviews:z.array(z.object(headVerdict)).optional(),
   portraitStages:z.array(z.string()).optional(),
-  surface:z.object({decision:z.enum(['preview','applied','retained']),reason:summary.optional(),
+  surface:z.object({orbit:orbitSummary.optional(),detail:headDetail.optional(),decision:z.enum(['preview','applied','retained']),reason:summary.optional(),
     samples:z.int(),alignmentRmsMm:z.number(),meanMm:z.number().optional(),p90Mm:z.number().optional(),
     addedPoints:z.int(),blinkSteps:z.int(),motionFlags:z.int(),safetyFlags:z.array(z.string())}).optional(),
   job:z.string().optional(),scanId:z.uuid().optional(),scanFile:z.string().refine(validAsset).optional()
@@ -107,12 +116,13 @@ export const commands={
     outputSchema:z.strictObject({imageId,image:z.strictObject({mimeType,data:z.string().min(1).max(maxEncoded)})}),readOnly:true
   },
   humanoit_wizard_update:{
-    description:'Write progress, chat, output slots or apparel changes, restart a branch, fitPhotos for body or a photo-only head, fitPortrait for a frontal skin, complexion, brows, eyes, lighting or lips pass, retainHead to decline a measured mesh fit with a reason, fitHair for opted-in local SAFE-Hair research, or request an authorized paid generation or scan. The tenth preview triggers user review. Submit fitted parts with status review and agents:[] while visible. For garments and Clothing read humanoit://clothing. Name layers and features with apparelBrief, show fit-preview drafts immediately, capture detail for every garment layer and every feature including the weakest, test light and sewn motion. Use apparelVerdict to record REWORK for visible misses and UNVERIFIED for missing proof. Require independent critic first, maker and lead PASS for the same version. Lead rechecks defects with correction and closes listing their revisions. Submit Clothing after every piece passes and the artist approves. Only the artist can accept a draft with exceptions. Use done only for Assembly. Remove returned workers. For a dependency send progress with agents:[] and a waiting summary. The editor captures the front and left beside their references. Only the artist approves. A rejected decision means revise from the latest feedback and request review again. Use the latest revision. Poll on conflict. Requires control and capture. Scan also requires project files.',
+    description:'Write progress, chat, output slots or apparel changes, restart a branch, fitPhotos for body or a photo-only head, fitPortrait for a frontal skin, complexion, brows, eyes, lighting, lips (surface) or lip-shape (geometry only) pass, retainHead to decline a measured mesh fit with a reason, fitHair for opted-in local SAFE-Hair research, or request an authorized paid generation or scan. The tenth preview triggers user review. Submit fitted parts with status review and agents:[] while visible. For Head publish triptych, eyes, lips and fit-preview. Require headVerdict critic then lead PASS with preview ID and geometry, portrait and motion findings. Rework visible misses. For garments and Clothing read humanoit://clothing. Name layers and features with apparelBrief, show fit-preview drafts immediately, capture detail for every garment layer and every feature including the weakest, test light and sewn motion. Use apparelVerdict to record REWORK for visible misses and UNVERIFIED for missing proof. Require independent critic first, maker and lead PASS for the same version. Lead rechecks defects with correction and closes listing their revisions. Submit Clothing after every piece passes and the artist approves. Only the artist can accept a draft with exceptions. Use done only for Assembly. Remove returned workers. For a dependency send progress with agents:[] and a waiting summary. The editor captures the front and left beside their references. Only the artist approves. A rejected decision means revise from the latest feedback and request review again. Use the latest revision. Poll on conflict. Requires control and capture. Scan also requires project files.',
     inputSchema:z.strictObject({...edit,event}),outputSchema:receipt
   },
   humanoit_wizard_publish:{
-    description:'For a fitting comparison use slot "fit-preview" and capture:{} on Body, Head, Hair, Clothing or an apparel child with referenceViews. The editor pairs the approved Preview assets with fresh front and left captures, keeping the node in progress. Identify each garment with apparelBrief before its first preview. For Head use face-front and face-side, never an original photo. Publish the separate three-angle Head render as "triptych". Other slots accept capture (humanoit_capture settings) or an external image chunk (max 49152 base64 characters, offset starts at 0, continue at nextOffset until final). Requires control and capture.',
-    inputSchema:z.strictObject({...edit,nodeId,slot,capture:controls.humanoit_capture.inputSchema.optional(),chunk:chunk.optional()})
+    description:'For a fitting comparison use slot "fit-preview" and capture:{} on Body, Head, Hair, Clothing or an apparel child with referenceViews. The editor pairs the approved Preview assets with fresh front and left captures, keeping the node in progress. Identify each garment with apparelBrief before its first preview. For Head use face-front and face-side, never an original photo. For matched scale supply headFrame as taught in humanoit://wizard. Publish the separate three-angle Head render as "triptych". Other slots accept capture (humanoit_capture settings) or an external image chunk (max 49152 base64 characters, offset starts at 0, continue at nextOffset until final). Requires control and capture.',
+    inputSchema:z.strictObject({...edit,nodeId,slot,headFrame,capture:controls.humanoit_capture.inputSchema.optional(),chunk:chunk.optional()})
+      .refine(args=>!args.headFrame||args.nodeId==='head'&&args.slot==='fit-preview','Use headFrame on Head fit-preview only.')
       .refine(args=>!!args.capture!==!!args.chunk,'Choose one capture or chunk.'),
     outputSchema:receipt.extend({nextOffset:z.int().positive().optional()})
   }

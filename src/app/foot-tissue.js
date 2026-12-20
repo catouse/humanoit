@@ -181,8 +181,10 @@ export function openFootTissue(ctx){
       controls.hidden=cameras.hidden=footer.hidden=true
       note.hidden=false
       pivots.disabled=true
-      note.replaceChildren(span('',error.message),button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'),
-        button('Retry',()=>load(id),'RefreshCw','secondary'))
+      note.replaceChildren(span('',error.message))
+      if(!import.meta.env?.HUMANOIT_WEB_LIBRARY)
+        note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
+      note.append(button('Retry',()=>load(id),'RefreshCw','secondary'))
     }
   }
   ctx.dom.host.parentElement.append(panel)

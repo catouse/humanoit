@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {parse} from 'acorn'
 import {strToU8,zipSync} from 'fflate'
 import {browserProjects} from '../../src/platform/web/projects.js'
 import {privateRoute,packResponse} from '../../src/platform/web/pack.js'
@@ -99,4 +100,20 @@ test('browser GLB writes preserve existing files and validate before creating',a
   await assert.rejects(store.saveGlb('Design.glb',bytes),{status:409})
   assert.deepEqual(dir.files.get('Design.glb'),bytes)
   assert.deepEqual(await store.list(),[])
+})
+
+test('the web Dockerfile context includes every static module imported by deploy/web.mjs',async()=>{
+  const ignore=(await readFile('deploy/Dockerfile.web.dockerignore','utf8')).trim().split(/\r?\n/)
+  const allowed=new Set(ignore.filter(line=>line.startsWith('!')).map(line=>line.slice(1)))
+  const seen=new Set(['deploy/web.mjs'])
+  for(const file of seen){
+    const program=parse(await readFile(file,'utf8'),{ecmaVersion:'latest',sourceType:'module'})
+    for(const node of program.body){
+      if(!['ImportDeclaration','ExportNamedDeclaration','ExportAllDeclaration'].includes(node.type))continue
+      const spec=node.source?.value
+      if(!spec?.startsWith('.'))continue
+      seen.add(new URL(spec,new URL('file:///'+file)).pathname.slice(1))
+    }
+  }
+  for(const file of seen)assert(allowed.has(file),file+' missing from deploy/Dockerfile.web.dockerignore')
 })

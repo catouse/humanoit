@@ -29,8 +29,8 @@ export function toeBaseSample(x,y,z,nx,nz,j,end,room,nail){
   return {width,x:1.85*roll,y:(-.12-.033*t)*roll,z:(-.12+.29*t)*roll}
 }
 
-function registered(data,site,fit){
-  const side=site.sign===1?'left':'right'
+export function registeredToeBase(data,side,fit){
+  if(fit[side].toeBase)return fit[side].toeBase
   const map=footCageMap(data,fit,side),records=[]
   const {position:p,normal:n,functional,ref,toe}=fit
   const {plates,joints}=fit[side]
@@ -80,7 +80,7 @@ export function applyToeBase(data,site,c,positions,joints,fit){
   const frame=residualFrame(joints,site.root,site.bone('ball'))
   if(!frame)return
   if(!site.toeBase||site.toeBase.fit!==fit){
-    const field=fit?registered(data,site,fit):native(data,site)
+    const field=fit?registeredToeBase(data,site.sign===1?'left':'right',fit):native(data,site)
     site.toeBase={fit,...field}
   }
   const {records,span}=site.toeBase

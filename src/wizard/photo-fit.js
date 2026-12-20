@@ -1,4 +1,3 @@
-import {packageStatus} from '../platform/packages.js'
 import {facePlacement,slot} from '../app/reference-data.js'
 
 export async function fitPhotos({ctx,state,nodeId,imageUrl,signal,onProgress}){
@@ -8,7 +7,7 @@ export async function fitPhotos({ctx,state,nodeId,imageUrl,signal,onProgress}){
     !['working','ready','error'].includes(state.nodes[nodeId].status)||
     !['done','approved'].includes(previews.status))throw Error('Finish the previews and resume fitting first.')
   const {s,origin}=ctx
-  if(s.engine!=='epic'||s.rig||!face&&ctx.fixed)throw Error('Open an editable, unrigged MetaHuman project.')
+  if(s.engine!=='epic'||s.rig||!face&&ctx.fixed)throw Error('Open an editable, unrigged character project.')
   if(ctx.pending||ctx.loading||ctx.motion.active||ctx.motion.dynamic)throw Error('Stop motion and finish the current edit before fitting.')
   const baseline=JSON.stringify(s)
   function guard(){
@@ -23,10 +22,6 @@ export async function fitPhotos({ctx,state,nodeId,imageUrl,signal,onProgress}){
     throw Error('Supply a separate fitting image for every view.')
   const urls=ids.map(imageUrl)
   if(urls.some(url=>!url?.startsWith('blob:')))throw Error('These previews are unavailable. Check the generated views.')
-  const status=await packageStatus(signal).catch(()=>null)
-  guard()
-  if(!status?.installed?.includes('face')||!face&&!status.installed.includes('pose'))
-    throw Error('Check '+(face?'Face landmarks':'Body and Face landmarks')+' in Settings → Integrations → Packages.')
   const {autoAlign}=await import('../app/auto-align/index.js')
   const pairs=await Promise.all(angles.map(async(angle,index)=>{
     const image=new Image()
@@ -54,6 +49,6 @@ export async function fitPhotos({ctx,state,nodeId,imageUrl,signal,onProgress}){
     }
   })
   signal.throwIfAborted()
-  if(!result?.message)throw Error('Auto Align could not finish. Check landmark packages and the editor warnings.')
+  if(!result?.message)throw Error('Auto Align could not finish. Check the reference images and the editor warnings.')
   return result.message.slice(0,500)
 }

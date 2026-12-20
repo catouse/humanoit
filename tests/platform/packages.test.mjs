@@ -113,8 +113,10 @@ test('failed, oversized and cancelled downloads retain the original and remove a
 test('missing core, linked models and existing imports fail closed',async t=>{
   const root=await temp(t),old=join(root,'original')
   await writeFile(old,'unchanged')
-  await symlink(old,join(root,models.pose.path),'file')
-  await assert.rejects(readModel('pose',root),/link/)
+  let linked=false
+  try{await symlink(old,join(root,models.pose.path),'file');linked=true}
+  catch(error){if(process.platform!=='win32'||error.code!=='EPERM')throw error}
+  if(linked)await assert.rejects(readModel('pose',root),/link/)
   assert.deepEqual(await availableFiles(root),[])
   await assert.rejects(importPack(root,join(root,'new')),/Runtime or Tables/)
   await assert.rejects(importPack(root,old),/already exists/)

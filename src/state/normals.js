@@ -8,8 +8,10 @@ import {assembly} from '../dna/archive.js'
 import {transfer} from '../dna/geometry.js'
 const sha='3f49a9020fda5464d3e9b7cd4ef182cae376f2f93b9329e6121548b646118b23'
 let pending
-async function topology(){
-  const bytes=await readRuntime('epic/state-lods.bin')
+export async function topology(){
+  return unpackNormals(await readRuntime('epic/state-lods.bin'))
+}
+export async function unpackNormals(bytes){
   const data=gunzipSync(bytes)
   if(await fingerprint(data)!==sha)throw Error('Incorrect body normal topology.')
   const dv=new DataView(data.buffer,data.byteOffset,data.byteLength)
@@ -24,8 +26,16 @@ async function topology(){
   return rows
 }
 export async function bodyNormals(b,positions){
+  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
+    const {converted}=await import('../character/compatibility.js')
+    const data=await converted('normals')
+    return evaluateNormals(b,positions,data.faces,data)
+  }
   pending??=topology().catch(e=>{pending=null;throw e})
   const [faces,a]=await Promise.all([pending,assembly()])
+  return evaluateNormals(b,positions,faces,a)
+}
+function evaluateNormals(b,positions,faces,a){
   const cm=Float32Array.from(positions,v=>v*100)
   const normals=new Float32Array(3*lodCounts.reduce((sum,v)=>sum+v,0))
   let k=0

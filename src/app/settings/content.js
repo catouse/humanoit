@@ -1,10 +1,11 @@
-import {contentItems,libraryItems} from '../../../services/content-catalog.mjs'
+import {directLibrary} from '../../platform/library-cache.js'
+import {libraryItems} from '../../../services/content-catalog.mjs'
 import {localFacePackages} from '../../content/character-library.js'
 import {accessorySettings} from './accessories.js'
 import {loadAccessories} from '../../content/accessory-library.js'
 import {starter} from '../../content/starter.js'
 import {currentCompanion} from '../../platform/companion.js'
-import {libraryStatus,librarySupport,markLibrarySeen} from '../../platform/content.js'
+import {libraryStatus,markLibrarySeen} from '../../platform/content.js'
 import {packageSize,terms,transferPackage} from '../package-install.js'
 import {attr,button,div,h,info,span} from '../ui.js'
 
@@ -32,9 +33,6 @@ function downloadRow(item,signal,folder){
   const element=div('content-package',
     div('library-heading',span('',item.title+' · v'+item.version),status),
     info(item.use),div('library-action',span('hint',packageSize(item.bytes),' · ',terms(item)),action))
-  if(item.kind==='feet')element.append(h('details','',h('summary','','Local import'),
-    info('Run from the Humanoit source folder with an authorized copy, then reopen the workspace.'),
-    h('code','','node scripts/packages.mjs import-'+item.id+' "/path/to/'+(item.id==='footsie2'?'runtime':'fit')+'"')))
   let generation=0
   async function install(){
     action.disabled=true
@@ -79,14 +77,16 @@ export function contentLibrary(signal,folder){
     info('Body · '+starter.bodies.map(b=>b.name).join(', ')),
     info('Face · '+starter.faces.map(f=>f.label).join(', ')),
     info('Hands · '+starter.hands.map(f=>f.name).join(', ')),
-    info('Feet · '+starter.feet.map(f=>f.name+(f.packages?' (local)':'')).join(', ')),
+    info('Feet · '+starter.feet.map(f=>f.name).join(', ')),
     info('Clothing · '+starter.garments.map(g=>g.name).join(', ')))
-  const rows=[...libraryItems,...localFacePackages,...contentItems.filter(item=>item.kind==='feet')].map(item=>downloadRow(item,signal,folder))
+  if(directLibrary)return {element:div('content-library',h('h3','package-section','Humanoit Content Library'),
+    contents,accessorySettings(signal))}
+  const rows=[...libraryItems,...localFacePackages].map(item=>downloadRow(item,signal,folder))
   const guide=updateGuide(signal)
   const element=div('content-library',h('h3','package-section','Humanoit Content Library'),
     contents,rows.map(row=>row.element),guide,accessorySettings(signal))
   async function load(data){
-    guide.hidden=folder||!currentCompanion()?.connected||!!currentCompanion().services.packages?.updates&&librarySupport()!=='upgrade'
+    guide.hidden=folder||!currentCompanion()?.connected||currentCompanion().services.packages?.updates==='standalone'
     if(!folder&&element.isConnected&&!element.closest('[hidden]'))markLibrarySeen()
     await Promise.all(rows.map(row=>row.check(data)))
   }

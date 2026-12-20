@@ -1,3 +1,4 @@
+import {predict} from '../character/student.js'
 import {Matrix4,Quaternion} from 'three'
 
 // Bind the full precision fitting data to this editor's landmark rows.
@@ -69,7 +70,10 @@ function projection(p,weights,active){
   if(needsUpdate){
     values.set(weights)
     points.fill(0)
-    if(active)for(let j=0;j<weights.length;j++){
+    if(active&&p.student){
+      p.projection.buffer??=new Float64Array(n)
+      points.set(predict(p.student,weights,p.projection.buffer))
+    }else if(active)for(let j=0;j<weights.length;j++){
       const w=weights[j]*quant[j]
       if(!w)continue
       for(let k=0,off=j*n;k<n;k++)points[k]+=pca[off+k]*w

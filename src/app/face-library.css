@@ -13,3 +13,4 @@
 .saved-face button.saved-face-more{position:absolute;right:4px;top:4px;width:23px;height:21px;background:#161515b8;color:#f4eee9;border-radius:5px}
 .saved-face button.saved-face-more:hover{background:var(--fill)}
 .saved-faces .toggle[hidden],.saved-face-grid[hidden]{display:none}
+.saved-face-pick .library-face-icon{display:grid;place-items:center;width:100%;aspect-ratio:1}

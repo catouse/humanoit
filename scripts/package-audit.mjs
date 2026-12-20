@@ -6,12 +6,14 @@ import {constants,copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFi
 import {dirname,join,relative,resolve} from 'node:path'
 import {unzipSync} from 'fflate'
 import {entries,fileVersions,managed} from '../services/package-catalog.mjs'
+import {libraryItems} from '../services/content-catalog.mjs'
 import {hairAssets} from '../services/safe-hair-assets.mjs'
 import {companionDownloads} from '../services/web-downloads.mjs'
 
 const sha=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')
 const unsafe=new Set(),sourceHashes=new Map()
-const targets=[...entries.flatMap(([,f])=>fileVersions(f)),...Object.values(managed),...hairAssets]
+const targets=[...entries.flatMap(([,f])=>fileVersions(f)),...Object.values(managed),...hairAssets,
+  ...libraryItems.flatMap(item=>item.preview?[item.preview]:[])]
 // Include publisher inputs, compiled derivatives, old encodings and private
 // generated C++ inputs. Very short stubs such as a lone newline carry no
 // useful identity. GitDependencies stores SHA-1 of the raw payload, whereas

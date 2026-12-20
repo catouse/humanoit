@@ -385,6 +385,8 @@ button.danger{color:#ed8a7e}button.primary.danger{background:#ae3755;color:white
  .stage :is(.show-clothes,.show-hair) .tlabel:after{font-size:11px;margin-left:4px}
  .show-clothes .tlabel:after{content:"Clothes"}
  .show-hair .tlabel:after{content:"Hair"}
+ :lang(zh-CN) .show-clothes .tlabel:after{content:"服装"}
+ :lang(zh-CN) .show-hair .tlabel:after{content:"毛发"}
 }
 @container stage (max-width:610px){
  .stage-right .snap,.cam-selector>.ic:first-child{display:none}
@@ -566,4 +568,11 @@ button.danger{color:#ed8a7e}button.primary.danger{background:#ae3755;color:white
   .pipeline-settings .modal-top{padding:8px 12px}
   .pipeline-settings .modal-bottom{gap:6px}
   .pipeline-settings .modal-bottom button{padding-inline:9px}
+}
+
+.library-download {
+  position:fixed;left:50%;bottom:42px;transform:translateX(-50%);z-index:100000;
+  max-width:90vw;padding:7px 12px;border:1px solid #ffffff24;border-radius:7px;
+  background:#202329f2;color:#f4f6fa;box-shadow:0 3px 14px #0003;
+  font:500 12px/1.4 system-ui;pointer-events:none;
 }

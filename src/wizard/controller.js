@@ -2,10 +2,10 @@ import {isApparel} from './apparel.js'
 import {bindApparel,ensureApprovedOutfit} from './apparel-binding.js'
 import {CommandError} from '../automation/errors.js'
 import {projectStore} from '../app/project-catalog.js'
-import {captureBranchId,checkSubmission,createWizard,fitReferences,isBranchReview,previewsComplete,reduceWizard,restoreBranchDecisions} from './model.js'
+import {captureBranchId,checkSubmission,createWizard,fitReferences,fittingTemplateId,isBranchReview,previewsComplete,reduceWizard,restoreBranchDecisions} from './model.js'
 import {loadWizard,saveWizard} from './storage.js'
 import {generate,generationPlan} from './generation.js'
-import {checkHeadOrder} from './head.js'
+import {checkHeadOrder,headStamp,faceViews} from './head.js'
 import {scan,saveScan} from './scan.js'
 
 // The browser is the only writer. User and MCP edits share a queue, but long
@@ -36,7 +36,7 @@ function show(next,added){
     urls.delete(id)
     blobs.delete(id)
   }
-  for(const [id,file] of added)if(kept.has(id)){
+  for(const [id,file] of added)if(kept.has(id)&&!urls.has(id)){
     blobs.set(id,file)
     urls.set(id,URL.createObjectURL(file))
   }
@@ -56,6 +56,7 @@ function interrupted(node){
 }
 async function commit(next,added=new Map()){
   const used=new Set()
+  if(next.previousTemplate)used.add(next.previousTemplate)
   for(const node of Object.values(next.nodes)){
     for(const id of Object.values(node.outputs))used.add(id)
     for(const message of node.messages)for(const id of message.images)used.add(id)
@@ -103,15 +104,24 @@ async function attach(before,event,added){
   }
   return reduceWizard({...before,images},{...event,images:ids,time:Date.now()})
 }
+// Install the editor asset as a normal local attachment, including for MCP
+// image reads. Never restart a saved step or discard an older user upload.
+async function installTemplate(next,added,signal){
+  const {outputs}=next.nodes.previews
+  if(outputs.template===fittingTemplateId)return false
+  const response=await fetch('/wizard/fitting-template.png',{signal,redirect:'error'})
+  const blob=await response.blob()
+  if(!response.ok||blob.type!=='image/png')throw Error('Cannot load the built-in fitting template. Reload the editor.')
+  const file=new File([blob],'fitting-template.png',{type:blob.type})
+  if(outputs.template)next.previousTemplate=outputs.template
+  next.images={...next.images,[fittingTemplateId]:{id:fittingTemplateId,mimeType:file.type,name:file.name}}
+  outputs.template=fittingTemplateId
+  added.set(fittingTemplateId,file)
+  return true
+}
 async function fresh(){
-  let next=createWizard()
-  const added=new Map()
-  if(import.meta.env.DEV&&import.meta.env.VITE_WIZARD_TEMPLATE==='local'){
-    const response=await fetch('/api/humanoit/wizard/template',{headers:{'X-Humanoit':'wizard'},cache:'no-store'})
-    if(!response.ok)throw Error('Could not read the local fitting template.')
-    const file=new File([await response.blob()],'fitting-template.png',{type:'image/png'})
-    next=await attach(next,{type:'template',files:[file]},added)
-  }
+  const next=createWizard(),added=new Map()
+  await installTemplate(next,added)
   return commit(next,added)
 }
 export const newWizard=()=>enqueue(fresh)
@@ -149,14 +159,15 @@ async function restore(wizardId,signal){
   // Agent progress survives a reload. Only a job owned by a lost editor
   // needs intervention, and replaying one could bill or edit a second time.
   const pending=Object.values(next.nodes).filter(node=>node.job)
+  const templateChanged=await installTemplate(next,stored.blobs,signal)
   const previewChanged=restorePreviewDecision(next)
   const branchChanged=restoreBranchDecisions(next)
-  if(previewChanged||branchChanged||pending.length){
+  if(templateChanged||previewChanged||branchChanged||pending.length){
     async function recover(){
       signal?.throwIfAborted()
       for(const node of pending)interrupted(node)
       next.revision++
-      await saveWizard(stored.state,next)
+      await saveWizard(stored.state,next,stored.blobs)
     }
     if(navigator.locks)await navigator.locks.request(jobLock(next.id),{ifAvailable:true},lock=>{
       if(!lock)throw new CommandError('This wizard is working in another tab. Use that editor to check progress.')
@@ -280,10 +291,13 @@ async function submitComparison(ctx,event,options){
   const target=captureBranchId(nodeId)
   const result=await captureBranch(ctx,target,options)
   check()
-  const file=await comparisonSheet({nodeId:target,reference,result,signal})
+  const headFrame=event.type==='fitPreview'?event.headFrame:state.nodes[nodeId].headFrame
+  const file=await comparisonSheet({nodeId:target,reference,result,signal,headFrame})
   const added=new Map()
   const next=await attach(state,{...event,files:[file]},added)
-  if(event.stamp&&(await bindApparel(ctx,state.nodes,event)).stamp!==event.stamp)
+  if(nodeId==='head'&&event.stamp&&await headStamp(ctx)!==event.stamp)
+    throw new CommandError('The face changed during capture. Check the fit again.')
+  if(nodeId!=='head'&&event.stamp&&(await bindApparel(ctx,state.nodes,event)).stamp!==event.stamp)
     throw new CommandError('The garment changed during capture. Check the fit again.')
   check()
   return commit(next,added)
@@ -411,6 +425,7 @@ async function runJob(start,event,job,ctx){
     }
     if(!failure&&event.type==='fitPortrait'&&next.nodes.head.status==='working'){
       const head=next.nodes.head
+      delete head.headReviews
       head.portraitStages=[...new Set([...(head.portraitStages||[]),event.stage])]
     }
     delete next.nodes[nodeId].job
@@ -442,6 +457,7 @@ export function trackHead(wizardId,file){
       const head=next.nodes.head
       head.scanFile=file
       delete head.surface
+      delete head.outputs['scan-orbit']
       head.summary='3D overview ready. Check the seven landmarks.'
       await commit(next,added)
       imageId=head.outputs['scan-view']
@@ -450,9 +466,20 @@ export function trackHead(wizardId,file){
       check()
       signal.throwIfAborted()
       const {samples,alignmentRmsMm,addedPoints,motion,safetyFlags,final}=result
-      const report={samples,alignmentRmsMm,addedPoints,blinkSteps:motion.steps,
+      const report={...(result.detail&&{detail:result.detail}),samples,alignmentRmsMm,addedPoints,blinkSteps:motion.steps,
         motionFlags:motion.flags.length,safetyFlags,meanMm:final.All?.mean,p90Mm:final.All?.p90}
-      await commit(reduceWizard(state,{type:'surfacePreview',nodeId:'head',report}))
+      const added=new Map()
+      let files=[]
+      if(result.orbit){
+        const {before,after,regressions}=result.orbit
+        report.orbit={before,after,regressions}
+        const {previewFile}=await import('../automation/wizard.js')
+        files=[previewFile(result.image,'scan-orbit')]
+      }
+      const event={type:'surfacePreview',nodeId:'head',report}
+      const next=files.length?await attach(state,{...event,files},added):reduceWizard(state,event)
+      signal.throwIfAborted()
+      await commit(next,added)
     }),
     applied:applyEdit=>enqueue(async()=>{
       check()
@@ -526,6 +553,12 @@ export async function wizardCommand(name,args,signal,ctx,options={}){
     if(state.paused)throw new CommandError('The wizard is paused.')
     try{
       let event=args.event
+      if(event.nodeId==='head'&&(event.type==='headVerdict'||event.type==='fitPreview'||isBranchReview(event)||
+        event.type==='output'&&faceViews.includes(event.slot))){
+        event={...event,stamp:await headStamp(ctx)}
+        options.guard?.()
+        signal.throwIfAborted()
+      }
       if(event.type==='remove')event={...event,worn:(ctx.s?.wardrobe?.items??[]).map(i=>i.id)}
       if(event.type==='progress'&&['assembly','result'].includes(event.nodeId)&&['review','done'].includes(event.status)){
         await ensureApprovedOutfit(ctx,state.nodes)

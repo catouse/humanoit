@@ -1,5 +1,6 @@
-// The generated rig owns its DNA and optional expression archive. Source
-// files from the user are kept separately and survive removing the rig.
+// Version 1 stores two DNA files. Version 2 rebuilds the joint hierarchy
+// from the signed neutral shape and stores only optional fitted expressions.
+// Imported sources are independent of either rig and survive removal.
 import {clips} from '../motion/clip.js'
 import {digitControls} from '../extremities/controls.js'
 import {isRigged} from './modes.js'
@@ -13,7 +14,7 @@ export function validateRig(s){
   }
   if(s.engine!=='epic'||!isRigged(s)||!hex.test(s.rig.signature))throw Error('Unsupported local rig settings.')
   for(const k of rigSlots){
-    const expected=k!=='rigShapes'||s.rig.mode==='shapes'
+    const expected=k==='rigShapes'?s.rig.mode==='shapes':s.rig.version===1
     const item=s.attachments[k]
     if(expected!==!!item||item&&(!hex.test(item.id)||!Number.isSafeInteger(item.bytes)||item.bytes<100||item.bytes>100e6))throw Error('Invalid generated rig attachment.')
   }
@@ -76,7 +77,7 @@ export const blocksRigEdit=(s,tab,sub)=>isRigged(s)&&(
 )
 export const lockMessage='Remove the rig in Pose → Rigging before changing the neutral shape.'
 export async function rigSignature(s){
-  const text=JSON.stringify([1,s.rig.mode,identityKey(s),...rigSlots.map(k=>s.attachments[k]?.id)])
+  const text=JSON.stringify([s.rig.version??1,s.rig.mode,identityKey(s),...rigSlots.map(k=>s.attachments[k]?.id)])
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
   return Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')
 }

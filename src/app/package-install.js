@@ -1,3 +1,6 @@
+import {directLibrary} from '../platform/library-cache.js'
+import {featureBytes} from '../platform/features.js'
+import {addPackageFiles} from '../platform/pack-reader.js'
 import {libraryRoute} from '../../services/content-catalog.mjs'
 import {characterPackages} from '../../services/character-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
@@ -46,7 +49,10 @@ export async function transferPackage(model,route,signal,report){
     }
   }
   if(!verified||buffer)throw Error('Installation interrupted. Check again to verify the files.')
-  if(route===libraryRoute)window.dispatchEvent(new CustomEvent('humanoit-library-installed',{detail:model.id}))
+  if(route===libraryRoute){
+    addPackageFiles(model.keys)
+    window.dispatchEvent(new CustomEvent('humanoit-library-installed',{detail:model.id}))
+  }
 }
 
 const jobs=new Map()
@@ -66,6 +72,7 @@ export function ensureModel(id){
 }
 
 export async function modelBytes(id){
+  if(directLibrary)return featureBytes(id)
   if(!await ensureModel(id))throw new DOMException('Package installation cancelled.','AbortError')
   const response=await localFetch('packages',modelRoute(id),{cache:'no-store'},{interactive:false})
   if(!response.ok)throw Error('Package unavailable. Check Settings → Packages.')
