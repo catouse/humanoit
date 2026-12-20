@@ -133,3 +133,17 @@ test('an intervening native evaluation cannot replace a Fat drag or its starting
   // Releasing Fat should restore the same body and leave the other pins.
   assert.deepEqual(calculate(b,edit,drag).raw,start.raw)
 })
+
+test('Stable Fat stays near the fitted torso when the shoulder tape changes triangles',()=>{
+  const s=project('asian')
+  s.targets={0:169,1:97,3:76,4:61,14:47,20:41,21:39,23:27}
+  const anchor=calculate(body,s)
+  for(const fat of [-1.4,-1,.5]){
+    const fit=calculate(body,{...s,targets:{...s.targets,27:fat}},drag)
+    frame(anchor,fit)
+    close(fit.creatorValues[27],fat,.001,'Fat')
+    // Compare against the achieved fit, since the pins compete even before Fat.
+    for(const i of [1,3,4,14,20,21,23])
+      close(fit.creatorValues[i],anchor.creatorValues[i],i===21?.5:.15,body.contours[i].name)
+  }
+})

@@ -233,7 +233,7 @@ export function makeFitter(data,reference) {
     const ids=[27,28,29,...tapes],n=ids.length
     const gradients=ids.map(()=>new Float64Array(D)),delta=new Float64Array(G)
     const K=new Float64Array(n*n),rhs=new Float64Array(n)
-    let state=anchor
+    let state=anchor,bestError=Infinity
     // Minimum-norm update in paired local coordinates. The native sampler
     // can switch triangles as a circumference moves. Correct any remaining
     // error against the actual new tape, preserving the pre-drag fit.
@@ -247,8 +247,11 @@ export function makeFitter(data,reference) {
         if(i<3)g.set(referenceRows[k].j)
         else evaluateRow(buildRow(data,info,k,state.samples[k]),x,g,0)
         for(let l=0;l<=i;l++){
-          // Regularize tape lengths (cm) more than the dimensionless scores.
-          let sum=i===l?(i<3?1e-10:1e-4):0
+          // A sampled tape can jump to a different triangle even when the
+          // allowed surface modes barely affect it (e.g. Across Shoulder).
+          // Dampen tape corrections at 0.5 cm per unit of coefficient change
+          // so a weak gradient cannot amplify that jump into a large step.
+          let sum=i===l?(i<3?1e-10:.5**2):0
           for(const c of surface)sum+=g[c]*gradients[l][c]/penalty[c]
           K[i*n+l]=sum
         }
@@ -259,8 +262,14 @@ export function makeFitter(data,reference) {
         for(let i=0;i<n;i++)step+=gradients[i][c]*rhs[i]
         delta[c]+=step/penalty[c]
       }
-      state=evaluate(anchor.raw.map((v,k)=>v+delta[map[k]]))
-      if(!tapes.length)break
+      const next=evaluate(anchor.raw.map((v,k)=>v+delta[map[k]]))
+      if(!tapes.length)return next
+      const error=tapes.reduce((sum,k)=>sum+(next.values[k]-anchor.values[k])**2,0)
+      // The first step applies Fat. Keep subsequent corrections only if the
+      // remeasured pins improve. Restore the sampler's continuation state too.
+      if(error>=bestError)return evaluate(state.raw)
+      state=next
+      bestError=error
     }
     return state
   }

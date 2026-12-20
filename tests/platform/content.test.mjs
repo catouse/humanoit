@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {once} from 'node:events'
-import {mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -35,6 +35,16 @@ test('previous Companion keeps its existing routes without probing unsupported l
   for(const service of [previous,current]){
     assert.equal(supportsPackageRoute(packageBase,service),true)
     assert.equal(supportsPackageRoute(libraryRoute+'/unknown',service),false)
+  }
+})
+
+test('every starter body has its own thumbnail in the public web build',async()=>{
+  const assets=new Set((await readFile('services/web-assets.txt','utf8')).trim().split(/\r?\n/))
+  for(const {name,thumb} of starter.bodies){
+    const path='thumbs/bodies/'+name.toLowerCase()+'.webp'
+    assert.equal(thumb,'./'+path,name)
+    assert.ok(assets.has(path),path)
+    assert.equal((await readFile('public/'+path)).toString('ascii',8,12),'WEBP',path)
   }
 })
 

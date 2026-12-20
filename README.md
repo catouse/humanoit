@@ -14,7 +14,16 @@
 [![Node.js 22.12 or newer](https://img.shields.io/badge/Node.js-22.12%2B-567846?style=flat-square)](#run-locally)
 [![GLB and OBJ export](https://img.shields.io/badge/export-GLB_%C2%B7_OBJ-82609d?style=flat-square)](#save-and-export)
 
-[![Donate any amount via Stripe](https://img.shields.io/badge/Donate-any_amount-46672f?style=for-the-badge)](https://humanoit.dev/donate)
+## Support Humanoit
+
+<a href="https://github.com/azakhary"><img src="https://avatars.githubusercontent.com/u/2115888?v=4&amp;s=240" width="120" height="120" alt="Avetis Zakharyan"></a>
+
+**Hi, I’m Avetis. I built Humanoit myself.**
+
+If it helps you, you can buy me a coffee to help cover server and token costs.<br>
+It would mean a lot to me!
+
+### [☕ Buy me a coffee](https://humanoit.dev/donate)
 
 [Run locally](#run-locally) · [简体中文](docs/zh-CN.md) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
 
