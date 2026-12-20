@@ -25,7 +25,9 @@ export function thankForCoffee(){
 }
 
 async function api(path,signal,tier){
-  const response=await fetch('/coffee/'+path,{signal,mode:'same-origin',redirect:'error',credentials:'omit',
+  // With no-referrer, Firefox and WebKit send Origin: null for a POST in
+  // same-origin mode. CORS mode keeps the origin without sharing the page URL.
+  const response=await fetch('/coffee/'+path,{signal,mode:'cors',referrerPolicy:'no-referrer',redirect:'error',credentials:'omit',
     ...(tier?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tier})}:{})})
   const data=await response.json().catch(()=>null)
   if(!response.ok||!data?.ok)throw Error(data?.error||'Donations are unavailable.')
