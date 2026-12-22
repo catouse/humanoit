@@ -62,6 +62,7 @@ export function texturePanel(ctx){
     const id='map'+tile+'Strength'
     const rows=channels.map(k=>field(ctx,tile,k))
     rows.push(component(ctx,{id,label:'Strength',min:0,max:100,unit:'%',default:100,step:1},s=>s.look))
+    if(tile==='Face'&&ctx.body.head)rows.push(component(ctx,{id:'mapFaceDetail',label:'Skin detail over maps',min:0,max:100,unit:'%',default:0,step:1},s=>s.look))
     box.append(section(ctx,tile+' · '+(1001+i),rows,true))
   }
   if(ctx.body.head)box.append(

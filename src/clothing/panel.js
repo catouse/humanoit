@@ -4,11 +4,13 @@ import {garmentDevice,pulloverOptimizer} from './cloth-host.js'
 import {featuredLooks,outfitLibrary,switchTop} from './library.js'
 import {accessoryPresets,addAccessory,addGarmentPreset,garmentPresets,presetRegions,wearAccessorySet} from './atelier.js'
 import {browserAccessories,installedAccessories} from '../content/accessory-library.js'
+import {communityAccessories} from '../app/community.js'
 import {accessoryEditor,accessoryThumbnail} from './accessory-editor.js'
 import {attr,button,choose,div,h,icon,info,pressed,readFile,section,select,span,titleRow,tool} from '../app/ui.js'
 import {addGarment,createWardrobe,duplicateGarment,fabrics,moveGarment,removeGarment,
   resetRegion,selectedGarment,setFabric,templates} from './wardrobe.js'
 import {applyZfab} from './wardrobe-zfab.js'
+import {draftTrousers} from './trousers.js'
 import {garmentFields} from './panel-fields.js'
 import {damageRegions,supportsContact,isTop,garmentSlot,usesPulloverGrid} from './definitions.js'
 import './panel.css'
@@ -69,6 +71,17 @@ export function garmentLibrary(ctx){
     addGarment(s.wardrobe??=createWardrobe(),'custom')
     visible(s)
   })
+  const trousers=()=>add(s=>{
+    const pattern=draftTrousers(ctx.runtime.root,ctx.model)
+    const wardrobe=s.wardrobe??=createWardrobe()
+    const current=wardrobe.items.find(i=>i.visible&&i.baseCoverage==='bottom')
+    const material=current?.regions.suiting?.material??current?.regions.whole?.material??
+      {shader:'fineWoven',color:'#38383a',roughness:.81}
+    const physical={weight:260,bend:62,warp:94,weft:90,shear:70,damping:43}
+    addGarment(wardrobe,'custom',{name:'Classic trousers',baseCoverage:'bottom',pattern,regions:{whole:{material,physical}}})
+    if(current)current.visible=false
+    visible(s)
+  })
   const builtIn=garmentPresets.filter(p=>!p.accessory)
   const pieces=div('garment-library',builtIn.map(card))
   const categories={All:[],Tops:['coat','base','top'],Bottoms:['bottom','stocking'],Dresses:['dress'],
@@ -82,8 +95,9 @@ export function garmentLibrary(ctx){
     featuredLooks(ctx),titleRow('Add garment',filter),pieces,
     div('garment-sources',button('New accessory',()=>accessoryEditor(ctx),'Plus','secondary small'),
       button('Packages',()=>ctx.preferences('packages'),'Box','secondary small')),
-    browserAccessories().active().map(collection),remote,
+    browserAccessories(communityAccessories).active().map(collection),remote,
     div('garment-sources',load,button('New pattern',custom,'Plus','secondary small')),file,
+    button('Draft classic trousers',trousers,'Plus','secondary small'),
     outfitLibrary(ctx)))
 }
 
@@ -375,7 +389,7 @@ export function clothingPanel(ctx,legacyPanel){
   if(item){
     const key=item.regions[item.region]?item.region:'whole'
     const sections=[]
-    if(item.pattern||key==='bodice'&&!templates[item.type].draped||
+    if(item.pattern||key==='whole'&&item.type==='projectGarment'||key==='bodice'&&!templates[item.type].draped||
       key==='body'&&templates[item.type].fitted||Object.keys(item.regions[key].fit).length)sections.push('Fit')
     sections.push('Material')
     if(supportsContact(item,key))sections.push('Contact')

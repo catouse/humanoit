@@ -25,11 +25,13 @@ For a new fit start with [the first ten minutes](references/first-pass.md). It g
 | Evidence or symptom | First move |
 | --- | --- |
 | Standing figure, proportions or multiple body views | [Body](../humanoit-body/SKILL.md). Check front, profile and rear oblique together. |
+| Beard, mustache, stubble or facial hair gaps | [Photo beard fit](../humanoit-hair/references/beard.md). Fit the head and lips first. Compare the root sources and reopened groom in both views. |
 | Hairstyle, hairline, part, lock direction, dye or hair motion | [Hair](../humanoit-hair/SKILL.md). Check overall size, silhouette and shoulder fall in front and profile before individual locks or finish. |
 | Stylized proportions, illustrated head or Realistic / Anime preview | [Stylization](../humanoit-stylization/SKILL.md) or `humanoit://stylization`. Choose shape, head and fill independently. |
 | Line art, mismatched turnaround poses, ink or illustrated hair rendering | [Anime](../humanoit-anime/SKILL.md). Separate drawing calibration, face rig and viewport fill. |
 | Ambiguous depth, reconstruction or custom scan | [Tripo and scan fitting](../humanoit-tripo/SKILL.md). Choose the native target and check both directions. |
-| Portrait, gaze, lips, isolated head or neck join | [Face](../humanoit-face/SKILL.md). Check profile, underside and partial expressions early. |
+| Closed lips with a reviewed 3D mouth patch | [Fit the lip surface](../humanoit-face/SKILL.md#fit-a-closed-mouth-from-a-3d-patch). Match front contours, side silhouette and curvature together. Verify on the full face. |
+| Portrait, gaze, isolated head or neck join | [Face](../humanoit-face/SKILL.md). Check profile, underside and partial expressions early. |
 | Dent, harsh break, cheek or under-jaw shadow | [Smoothing](../humanoit-smoothing/SKILL.md). Isolate the caster, material and surface first. |
 | Fingers, crossings, knuckles or nails | [Hands](../humanoit-hands/SKILL.md). Compare individual bends, neutral sections and end views. |
 | Toes, arch, standing balance, heel or lift | [Feet](../humanoit-feet/SKILL.md). Include knees, sole and partial load. |

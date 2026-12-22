@@ -1,6 +1,7 @@
 // Pattern coordinates are millimetres in the drafting plane (+y down). An
 // outgoing edge owns its quadratic control, elastic and pinned-edge settings.
 // Sewing references parametric spans, never indices in the simulation mesh.
+import {trouserSettings} from './trousers.js'
 import {attachmentPoints,copyTacks,validateTacks} from './pattern-tacks.js'
 export {meshPattern} from './pattern-mesh.js'
 export {updateAnchors,waistHeight} from './pattern-fit.js'
@@ -247,6 +248,7 @@ export function normalizePattern(value,kind='skirt',strict=false){
       return seam
     })
     const pattern={kind:kinds.includes(value.kind)?value.kind:kind,panels,seams,pins:value.pins.map(p=>({panel:p.panel,x:num(p.x),y:num(p.y)})),spacing:num(value.spacing,30,5,100)}
+    if(pattern.kind==='custom'&&value.trousers)pattern.trousers=trouserSettings(value.trousers)
     if(value.tacks?.length)pattern.tacks=copyTacks(value.tacks)
     if(pattern.kind==='skirt'&&value.block==='knife')pattern.block='knife'
     if(pattern.kind==='skirt'&&value.pleats){

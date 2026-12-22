@@ -1,6 +1,11 @@
 import {attr,button,choose,div,fmt,h,pressed,select,span,tool} from './ui.js'
 import {createFootAnatomy} from '../extremities/foot-anatomy.js'
-import {footTissueScene,tissueColors} from './foot-tissue-scene.js'
+import {createLowerLegAnatomy} from '../extremities/lower-leg-anatomy.js'
+import {footTissueScene,tissueColors,tissueShiftMm} from './foot-tissue-scene.js'
+import {bindLegAtlas} from '../extremities/leg-atlas.js'
+import {legAtlas} from '../platform/leg-atlas.js'
+import {directLibrary} from '../platform/library-cache.js'
+import {web} from '../platform/host.js'
 import './foot-tissue.css'
 
 const layers={bone:'Bones',muscle:'Muscles',tendon:'Tendons',pad:'Pads'}
@@ -9,7 +14,11 @@ const inspectors=new WeakMap()
 const percent=x=>fmt(x*100,0)+'%'
 const mm=x=>fmt(x,1)+' mm'
 
-function legend(mode,stats){
+function legend(mode,stats,leg){
+  if(mode==='lift')return stats.gain?'Fibre displacement · 0 to 4+ mm · peak '+mm(stats.peak):
+    'Turn up Muscle response on this leg to see the skin displacement'
+  if(mode==='contact')return 'Calf · depth change vs rest · 0 to '+tissueShiftMm+'+ mm · gray: not modeled'
+  if(leg&&mode==='activation')return 'Low to high drive · relative animation signal'
   if(mode==='activation')return 'Low to high drive · pads show relative load'
   if(mode==='thickness')return 'Estimated cover · 25+ to 0 mm'
   if(mode==='clearance')return 'Vertex gaps · '+stats.gaps.map(x=>fmt(x,1)).join(' / ')+' mm · warm under 5 mm'
@@ -31,21 +40,26 @@ function range(label,value,change){
 
 // Use a viewport overlay so the normal Feet editor, undo stack and playback
 // controls remain accessible. Close and release all meshes on leaving Feet.
-export function openFootTissue(ctx){
-  if(inspectors.has(ctx))return inspectors.get(ctx)()
+export function openFootTissue(ctx,leg=false){
+  const current=inspectors.get(ctx)
+  if(current){
+    current.close()
+    if(current.leg===leg)return
+  }
   const {body,stage}=ctx
-  const state={side:ctx.side==='right'?'right':'left',mode:'anatomy',opacity:21,axis:'',cut:50,
+  const title=leg?'Lower leg anatomy':'Foot anatomy'
+  const state={leg,side:ctx.side==='right'?'right':'left',mode:'anatomy',opacity:21,axis:'',cut:50,
     layers:new Set(Object.keys(layers)),selected:null,isolate:false,pivots:false}
-  let scene,model,closed=false,revision=0,raf=0,version=-1,previousSide=ctx.side
+  let scene,model,atlas,closed=false,revision=0,raf=0,version=-1,previousSide=ctx.side
   const viewport=div('ft-viewport'),note=attr(div('ft-notice'),{role:'status'})
-  const side=choose('Inspect foot',[['left','Left'],['right','Right']],state.side,load)
-  const closeButton=tool('X','Close foot anatomy',close)
+  const side=choose(leg?'Inspect leg':'Inspect foot',[['left','Left'],['right','Right']],state.side,load)
+  const closeButton=tool('X','Close '+title.toLowerCase(),close)
   const pivots=pressed(button('Pivots',()=>{
     state.pivots=!state.pivots
     state.isolate=false
     refresh()
-  },'Waypoints','secondary','Show native ankle, ball and toe pivots'),false)
-  const heading=div('ft-row',h('h2','','Foot anatomy'),side,pivots,closeButton)
+  },'Waypoints','secondary',leg?'Show knee and ankle pivots':'Show native ankle, ball and toe pivots'),false)
+  const heading=div('ft-row',h('h2','',title),side,pivots,closeButton)
   const layerButtons=div('ft-row ft-layers')
   for(const [kind,label] of Object.entries(layers)){
     const b=pressed(button(label,()=>{
@@ -62,31 +76,32 @@ export function openFootTissue(ctx){
   const picker=select('Structure',[['','Select a structure']],'',i=>pick(i===''?null:model.parts[+i]),'ft-parts')
   const isolate=button('Isolate',()=>{
     state.isolate=!state.isolate
-    if(state.isolate&&['pressure','ground','clearance'].includes(state.mode)){
+    if(state.isolate&&['pressure','ground','clearance','lift'].includes(state.mode)){
       state.mode='anatomy'
       overlay.querySelector('select').value=state.mode
     }
     refresh()
   },'Focus','secondary')
-  const overlay=select('Diagnostic overlay',overlays,state.mode,v=>{
+  const overlay=select('Diagnostic overlay',leg?{anatomy:'Anatomy',activation:'Activation',thickness:'Thickness',lift:'Skin response'}:overlays,state.mode,v=>{
     const plantar=mode=>mode==='pressure'||mode==='ground'
     if(scene&&plantar(v)!==plantar(state.mode))scene.focus(plantar(v)?'sole':'three')
     state.mode=v
-    if(['pressure','ground','clearance'].includes(v))state.isolate=false
+    if(['pressure','ground','clearance','lift'].includes(v))state.isolate=false
     refresh()
   })
   const skin=range('Skin',state.opacity,v=>{state.opacity=v;refresh()})
   const cut=range('Cut',state.cut,v=>{state.cut=v;refresh()})
   const axis=select('Section plane',[['','No section'],['x','Section X'],['y','Section Y'],['z','Section Z']],'',v=>{state.axis=v;refresh()})
-  const cameras=div('ft-cameras',...Object.entries({three:'Reset',side:'Side',sole:'Sole',top:'Top',leg:'Leg'}).map(
+  const views=leg?{three:'Reset',rear:'Rear',front:'Front',side:'Side',top:'Top'}:{three:'Reset',side:'Side',sole:'Sole',top:'Top',leg:'Leg'}
+  const cameras=div('ft-cameras',...Object.entries(views).map(
     ([id,name])=>button(name,()=>{scene.focus(id);refresh()},id==='three'?'RotateCcw':'','link')))
   const scale=span('ft-scale'),description=span(''),readout=span('ft-readout')
   const credit=attr(h('a','','BodyParts3D'),{href:'./licenses/BodyParts3D.txt',target:'_blank',rel:'noopener'})
   const controls=div('ft-controls',div('ft-row',overlay,skin),layerButtons,div('ft-row',axis,cut),div('ft-row',picker,isolate),readout)
-  const footer=div('ft-footer',div('ft-row',scale,description),
-    h('p','','Estimated anatomy for animation · ',credit,' · © The Database Center for Life Science · CC BY 4.0'))
+  const source=h('p','')
+  const footer=div('ft-footer',div('ft-row',scale,description),source)
   viewport.append(cameras,note)
-  const panel=attr(h('section','foot-tissue',heading,viewport,controls,footer),{'aria-label':'Foot anatomy'})
+  const panel=attr(h('section','foot-tissue',heading,viewport,controls,footer),{'aria-label':title})
   panel.onkeydown=e=>{
     if(e.key==='Escape'){e.stopPropagation();close()}
   }
@@ -125,21 +140,28 @@ export function openFootTissue(ctx){
     const id=selected?String(model.parts.indexOf(selected)):''
     if(list.value!==id)list.value=id
     cut.querySelector('input').disabled=!state.axis
-    const surface=!state.isolate&&['pressure','ground','clearance'].includes(mode)
+    const surface=!state.isolate&&['pressure','ground','clearance','lift'].includes(mode)
     skin.querySelector('input').disabled=state.isolate||surface
     const stats=scene.paint()
     scale.hidden=mode==='anatomy'
-    description.textContent=legend(mode,stats)
+    description.textContent=legend(mode,stats,leg)
     if(selected){
-      const drive=selected.kind==='pad'?'Load '+percent(selected.pressure):
+      const drive=selected.kind==='pad'&&!leg?'Load '+percent(selected.pressure):
         selected.kind==='bone'?'':'Drive '+percent(selected.activation)
-      readout.textContent=[drive,'Cover '+mm(selected.thickness),'Floor '+mm(selected.ground)].filter(Boolean).join(' · ')
-    }else readout.textContent=model.parts.length+' structures · '+state.side+' foot'
+      const length=Number.isFinite(selected.excursion)?'Path Δ '+mm(selected.excursion):''
+      const sole=selected.support
+      const support=sole?'Heel '+percent(sole.heel)+' · Forefoot '+percent(sole.forefoot):''
+      const cover=Number.isFinite(selected.thickness)?'Cover '+mm(selected.thickness):''
+      const volume=Number.isFinite(selected.volumeRatio)?'Volume '+fmt(selected.volumeRatio*100,1)+'%':''
+      const slide=Number.isFinite(selected.slide)?'Slide '+mm(selected.slide):''
+      readout.textContent=[drive,length,support,volume,slide,cover,'Floor '+mm(selected.ground)].filter(Boolean).join(' · ')
+    }else readout.textContent=model.parts.length+' structures · '+state.side+(leg?' lower leg':' foot')
   }
   function render(){
     raf=0
     if(!model||closed)return
     const frame=stage.model
+    if(leg&&!model.current(frame.rest))return load(state.side,true)
     const pos=stage.figure.geometry.attributes.position
     version=pos.version
     const displayed=pos.array.length===body.anchor.length?pos.array:frame.positions
@@ -149,21 +171,51 @@ export function openFootTissue(ctx){
   function requestFrame(){
     if(!raf&&model&&version!==stage.figure.geometry.attributes.position.version)raf=requestAnimationFrame(render)
   }
-  async function load(id){
+  async function load(id,refit=false){
     const ticket=++revision
-    state.side=id;state.selected=null;state.isolate=false
+    const selected=refit&&state.selected?.label
+    state.side=id;state.selected=null
+    if(!selected)state.isolate=false
     for(const b of side.children)pressed(b,b.dataset.id===id)
-    scene?.clear();model=null
+    if(!refit)scene?.clear()
+    model=null
     pivots.disabled=true
     controls.hidden=cameras.hidden=footer.hidden=true
     note.hidden=false
     note.textContent='Fitting anatomy…'
     try{
-      const result=await createFootAnatomy(body,id)
+      // A shape edit refits the atlas from the last load. Only opening, a
+      // side change or Retry should request a missing file again.
+      if(leg&&!refit)atlas=await legAtlas()
+      if(closed||ticket!==revision)return
+      const result=leg?(bindLegAtlas(body,id,stage.model.rest,atlas)||createLowerLegAnatomy(body,id,stage.model.rest)):
+        await createFootAnatomy(body,id)
       if(closed||ticket!==revision){result.dispose?.();return}
       model=result
+      if(leg){
+        const menu=overlay.querySelector('select')
+        const item=menu.querySelector('option[value="contact"]')
+        if(model.parts.some(p=>p.contact)){
+          if(!item)menu.append(new Option('Tissue shift','contact'))
+        }else{
+          item?.remove()
+          if(state.mode==='contact')menu.value=state.mode='anatomy'
+        }
+      }
+      if(leg&&!result.atlas){
+        source.replaceChildren('Schematic fit · optional atlas unavailable. ',
+          button('Retry atlas',()=>load(state.side),'RefreshCw','link'))
+        if(web||!directLibrary)source.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','link'))
+      }
+      else source.replaceChildren(leg?'Fitted atlas · relative drive, not measured force · ':'Estimated anatomy for animation · ',
+        credit,' · © The Database Center for Life Science · CC BY 4.0')
+      for(const b of layerButtons.children)b.hidden=!model.parts.some(p=>p.kind===b.dataset.kind)
       scene??=footTissueScene(viewport,body,state,pick)
-      scene.set(model)
+      scene.set(model,refit)
+      if(selected){
+        state.selected=model.parts.find(p=>p.label===selected)
+        if(!state.selected)state.isolate=false
+      }
       const list=picker.querySelector('select')
       list.replaceChildren(list.options[0])
       for(const [kind,label] of Object.entries(layers)){
@@ -182,13 +234,13 @@ export function openFootTissue(ctx){
       note.hidden=false
       pivots.disabled=true
       note.replaceChildren(span('',error.message))
-      if(!import.meta.env?.HUMANOIT_WEB_LIBRARY)
+      if(!leg&&!import.meta.env?.HUMANOIT_WEB_LIBRARY)
         note.append(button('Open Packages',()=>ctx.preferences('packages'),'Folder','secondary'))
       note.append(button('Retry',()=>load(id),'RefreshCw','secondary'))
     }
   }
   ctx.dom.host.parentElement.append(panel)
-  inspectors.set(ctx,close)
+  inspectors.set(ctx,{close,leg})
   changed.observe(ctx.dom.editor,{childList:true})
   stage.onRender.add(requestFrame)
   closeButton.focus({preventScroll:true})

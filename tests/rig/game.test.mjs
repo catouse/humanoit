@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Bone,Group,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Mesh,SkinnedMesh,Skeleton,Vector3} from 'three'
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {gameRigProfiles,reduceGameRig} from '../../src/rig/game.js'
+import {boneNameIds,boneNames} from '../../src/rig/bone-names.js'
 
 function fixture({twists=false}={}){
   const root=new Group(),out=new Group(),bones=[]
@@ -72,6 +74,13 @@ test('reduction preserves the bind pose, expression targets and rigid attachment
   out.updateMatrixWorld(true)
   assert.ok(Math.abs(mesh.getVertexPosition(0,new Vector3()).distanceTo(new Vector3(1,1.97,3))-.06)<1e-6)
 })
+test('merging facial influences never rounds a weight above one',()=>{
+  const {out,rig,skin}=fixture()
+  skin.attributes.skinIndex.array[1]=skin.attributes.skinIndex.array[0]
+  skin.attributes.skinWeight.array.set([.01,.2,.72,.07])
+  reduceGameRig(out,rig)
+  assert.deepEqual([...skin.attributes.skinWeight.array],[1,0,0,0])
+})
 test('missing joints or invalid influences stop game export',()=>{
   const {out,rig,skin}=fixture()
   assert.throws(()=>reduceGameRig(out,rig,{profile:'unknown'}),/Unsupported game rig profile/)
@@ -98,5 +107,23 @@ test('godot and ue5 profiles export standard joint names and optional twist bone
     for(const expected of [checks.hips,checks.chest,checks.upperChest,checks.foot,checks.toes,
       checks.thumb,checks.pinky,checks.twist])assert.ok(names.has(expected),profile+' missing '+expected)
   }
-  assert.deepEqual(Object.keys(gameRigProfiles),['mixamo','godot','ue5'])
+  assert.deepEqual(Object.keys(gameRigProfiles),['mixamo','mixamoColon','godot','ue5'])
+})
+
+test('every bone naming choice writes unique names into the exported GLB',async t=>{
+  const reader=globalThis.FileReader
+  globalThis.FileReader=class {async readAsDataURL(blob){this.result='data:application/octet-stream;base64,'+Buffer.from(await blob.arrayBuffer()).toString('base64');this.onloadend()}}
+  t.after(()=>{if(reader)globalThis.FileReader=reader;else delete globalThis.FileReader})
+  const expected={plain:'mixamorigHips',mixamo:'mixamorig:Hips',godot:'Hips',ue5:'pelvis'}
+  assert.deepEqual(boneNameIds,Object.keys(expected))
+  for(const [id,hips] of Object.entries(expected)){
+    const {out,rig}=fixture()
+    reduceGameRig(out,rig,{profile:boneNames[id].profile})
+    const json=await new GLTFExporter().parseAsync(out,{binary:false})
+    const names=json.skins[0].joints.map(i=>json.nodes[i].name)
+    assert.equal(names[0],hips)
+    assert.equal(new Set(names).size,52)
+    // The prefix is the only difference between the two Mixamo choices.
+    if(id==='mixamo')assert.ok(names.every(name=>/^mixamorig:[A-Z]/.test(name)))
+  }
 })

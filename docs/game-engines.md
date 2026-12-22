@@ -1,0 +1,30 @@
+# Game engine materials
+
+Use this guide to rebuild a character's materials in Unreal Engine, Unity or another engine. It covers **Export → Game-ready GLB** and **Export → Material maps** from the Realistic renderer.
+
+A GLB carries standard glTF materials. The editor adds live effects on top, so some of the look needs a shader in your engine. The last column lists what stays behind.
+
+| Material | Channels | Setup | Not exported |
+|---|---|---|---|
+| **Eyes** (`Cornea and iris`) | Base color is sRGB and opaque. Normal holds the iris relief. In the shared corneal map, red is transmission and green is thickness. | Read clearcoat, IOR, transmission and thickness from the glTF extensions if your importer supports them. Otherwise add a smooth clear coat above the base color and normal. | The tear line along the lower lid and view-dependent refraction |
+| **Skin** | Base color is sRGB. Normal and metallic-roughness are linear, with roughness in green and metallic in blue. | Use a subsurface profile. For a clean base color, use **Material maps** (below) instead of the GLB textures. | Live skin scattering |
+| **Hair cards** (`Hair contour`) | Base color is a mostly neutral strand pattern with coverage in alpha. `COLOR_0` holds the pigment. The anisotropy map is linear, with direction in red and green and strength in blue. | Multiply base color by `COLOR_0`. Render both sides. | The editor's strand lighting |
+| **Hair volume** | Base color holds soft streaks. `COLOR_0` holds the pigment. | Multiply base color by `COLOR_0`. Keep it beneath the cards. | The editor's strand lighting |
+
+Exports made before 22 December 2026 store iris height in the alpha of the eye base color. Treat that alpha as height centered on 0.5, not as opacity, or export the character again.
+
+## Skin in Unreal Engine
+
+1. Choose **Export → Material maps** for the face and body, or **Face textures** for the face alone.
+2. Import **BaseColor** as sRGB. Turn sRGB off for every other map. `materials.json` in the ZIP lists the color space of each one.
+3. Flip the green channel of **Normal**. Humanoit uses the OpenGL convention and Unreal uses DirectX.
+4. Connect **Occlusion** to ambient occlusion. Don't multiply it into the base color.
+5. Set the shading model to **Subsurface Profile**.
+
+The base color in the GLB already includes some local shading. **BaseColor** in the ZIP does not.
+
+## Masked hair
+
+The detailed cards use `BLEND`. If your engine needs masked hair, start with an opacity cutoff of `0.24` for the cards and `0.47` for the volume when its texture has alpha. Humanoit uses these values for its own lighter hair. If the hairline still forms clumps, try dithered opacity with temporal anti-aliasing, or alpha to coverage with MSAA.
+
+Epic's terms apply to the character geometry, rig and textures in these exports. See [licenses and credits](../LICENSES.md).

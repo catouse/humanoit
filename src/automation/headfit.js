@@ -1,7 +1,7 @@
 import {CommandError} from './errors.js'
 import {commands} from './headfit-protocol.js'
 import {attachPack} from '../platform/pack-reader.js'
-import {anchors} from '../precision/solve/surface.js'
+import {anchors,featureMarks} from '../precision/solve/surface.js'
 import {orbitImage} from './head-orbit-image.js'
 
 // Retain only the coordinate transform and scan identity for later checks.
@@ -15,7 +15,7 @@ async function solve(ctx,file,item,args,{progress,signal}){
   let fit
   if(args.marks||item.frozen){
     const {referenceFitDocument}=await import('../app/precision-reference.js')
-    fit={verify:item.verify,frozen:item.frozen,points:args.marks&&Object.fromEntries(anchors.map(([key],i)=>[key,args.marks[i]])),
+    fit={verify:item.verify,frozen:item.frozen,points:args.marks&&Object.fromEntries([...anchors,...featureMarks].slice(0,args.marks.length).map(([key],i)=>[key,args.marks[i]])),
       doc:referenceFitDocument(ctx),direct:ctx.body.head.direct,fitBite:args.fitBite,
       review:{guardMotion:args.guardMotion,refine:args.refine,intensive:args.intensive}}
   }

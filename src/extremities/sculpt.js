@@ -4,6 +4,7 @@ import {Quaternion,Vector3} from 'three'
 import {clamp,smooth,topology,normals} from '../math/mesh.js'
 import {fingerProportions,fingerSections,thumbWeb} from './finger-shape.js'
 import {footProportions,footPadding} from './foot-shape.js'
+import {shapeCalves} from './lower-leg.js'
 import {applyToeGaps} from './foot-shape-gaps.js'
 import {applyFootResidual,fittedFootCage} from './foot-residual.js'
 import {applyToeBase} from './toe-base.js'
@@ -70,7 +71,7 @@ function domain(data,hand,sign){
       web.push({i,weight,ridge,ids:Uint32Array.from(ids),weights:Float32Array.from(weights,v=>v/sum)})
     }
   }
-  const controls=digitControls.filter(c=>c.kind==='shape'&&c.area===(hand?'Hands':'Feet')).map(c=>c.id)
+  const controls=digitControls.filter(c=>c.kind==='shape'&&c.group!=='Lower leg'&&c.area===(hand?'Hands':'Feet')).map(c=>c.id)
   return {hand,sign,names,bone,root,vertices,joints,pieces,web,controls}
 }
 
@@ -366,9 +367,13 @@ export function createDigitSculpt(data){
   const adjacency=data.topology??topology(data.anchor.length/3,data.triangles)
   const {neighbors,offsets}=adjacency
   const temp=new Float32Array(data.anchor.length)
-  return function sculpt(rest,settings={}){
+  return function sculpt(rest,settings={},{deferCalves=false}={}){
     const controls=['left','right'].map(side=>controlsFor(settings,side,'shape'))
-    if(!controls.some(Boolean))return rest
+    const fitted=sculptDigits(rest,controls)
+    return deferCalves?fitted:shapeCalves(data,fitted,controls)
+  }
+  function sculptDigits(rest,controls){
+    if(!controls.some((c,i)=>c&&sites[i].some(site=>site.controls.some(id=>c[id]))))return rest
     const positions=rest.positions.slice(),joints=rest.joints.slice()
     let rotations=rest.rotations
     const p=new Vector3(),delta=new Vector3()

@@ -442,7 +442,12 @@ try{
   await assert.rejects(preview(garment),/Finish the open dialog/)
   await click('Accept as shown')
   await garmentNode.locator('.hw-card[data-phase=acceptedDraft]').waitFor()
+  // A second click on Approve lands on this button. It must only ask why.
   await garmentAction('Request changes')
+  await garmentNode.getByText('Explain what needs to change.',{exact:true}).waitFor()
+  assert.equal((await poll()).nodes[garment].status,'approved')
+  await garmentNode.locator('textarea').fill('Lower the collar.')
+  await garmentAction('Reject')
   await garmentNode.locator('.hw-card[data-phase=rejected]').waitFor()
   await preview(garment)
   const revised=(await poll()).nodes[garment]

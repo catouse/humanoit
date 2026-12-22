@@ -1,5 +1,6 @@
 import {web} from '../platform/host.js'
 import {validHairstyle,hairstyleBytes} from '../platform/hairstyles.js'
+import {communityCharacters} from './community.js'
 import {presetPreview} from '../epic/package-reader.js'
 import {bodyPreset,names,presetsFor,engines} from './studio-presets.js'
 import {listProjects} from './project-library.js'
@@ -83,7 +84,8 @@ const templates=()=>Object.keys(engines).flatMap(engine=>presetsFor(engine).map(
   path:engines[engine]+(engine==='epic'?' · Full character':' · Body and pose')
 })))
 export async function catalog(source='recent'){
-  if(source==='templates')return templates()
+  if(source==='templates')return [...templates(),...(await communityCharacters()).map(({id,name,author,thumb})=>(
+    {community:id,name,thumb,path:'Community · by '+author}))]
   const browser=async()=>(await listProjects()).map(({state,id,thumb,updated})=>({
     id,name:state.name,thumb,updated,path:'Saved in this browser'
   }))

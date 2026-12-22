@@ -17,6 +17,14 @@ Respect [asset handling](../../AGENTS.md). Use an existing authorized private me
 
 For an authorized job, keep the exact source crop and settings, job ID and state. Check an existing job after a timeout. Recover the completed download before considering another generation. Verify the file decodes, contains the intended surfaces and has plausible extents, triangle count, orientation and pose. Separate accessories and hair only on a working copy. Inspect toes, thumbs, eyelids, nostrils and the jaw underside in profile. Mark unreliable areas and hold out original views.
 
+## Prepare a mouth patch
+
+For high-fidelity closed lips, reuse a verified local patch first. An additional Nano Banana or Tripo job needs its own authorization. Keep the whole-head task and the mouth study separate. Respect a disabled provider and any review stops.
+
+- With authorized front and profile references, request the same neutral mouth, proportions, asymmetry, seam and camera views. Remove obstructing facial hair while retaining a narrow band of surrounding skin. Check the result against the originals before reconstruction. A generated mask can include skin.
+- Reconstruct the checked patch with the approved provider. Use color transitions in the clean front image as an initial border estimate. On the registered 3D patch locate the recessed seam and both corners, then refine each outer border against nearby surface curvature. The outside of the mesh includes skin. Inspect the two cut surfaces and their boundary overlay before fitting.
+- Use the [closed-mouth fit](../humanoit-face/SKILL.md#fit-a-closed-mouth-from-a-3d-patch) for this isolated target. Reserve seven-landmark registration for the complete head. Keep the source, depth frame, cut, result and comparisons private.
+
 ## Choose the target representation
 
 - **Editable portrait** — Use [Face → Precision → Reference](../humanoit-face/SKILL.md) with seven landmarks and Fit sliders. Keep the transform and sample mask fixed. Follow surface fitting with real image contours and mid-expression checks.

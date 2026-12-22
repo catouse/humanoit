@@ -1,5 +1,7 @@
+import {performanceSettings} from '../head/performance.js'
 import {footMotionInputs} from './foot-material.js'
 import {motionPadInputs} from '../dynamics/plantar.js'
+import {motionLegInputs} from '../extremities/lower-leg.js'
 import {motionToeInputs} from '../dynamics/air-toes.js'
 import {surfaceFamily,isPullover} from '../clothing/definitions.js'
 import {packVersion} from '../platform/host.js'
@@ -37,12 +39,18 @@ export function previewInput(ctx,template,faceOnly=false){
   const {anchor:face,raw,teeth,eyeLeft,eyeRight,lashes}=m.head
   const head={anchor:face,raw,teeth,eyeLeft,eyeRight,lashes,brows:m.head.brows,lashStyle:m.head.lashStyle,scale:m.head.scale}
   const rest={positions:restPositions,joints:restJoints,rotations:restRotations,globals,headProjection,attachmentTransform,breastCages,gluteCages,head}
+  // The outer skin does not encode the muscle/cover split or junctions.
+  // Carry the fitted layers to the worker so the baked response matches.
+  if(m.rest.calfOffsets){
+    const {calfOffsets,calfPadding,calfCore,calfSkeleton}=m.rest
+    Object.assign(rest,{calfOffsets,calfPadding,calfCore,calfSkeleton})
+  }
   // The cutter measures the waist in the fitting pose. Without the tape
   // it falls back to a generic height and rescales the entire garment.
   const model={positions,joints,rotations,values,skin,restPositions,restJoints,restRotations,rest,head,
     stature:m.stature,samples:{4:m.samples?.[4]}}
   const {correctives,detail,custom,dynamics}=s
-  const state={correctives,detail,custom,dynamics,head:s.head}
+  const state={correctives,detail,custom,dynamics,head:performanceSettings(s)}
   if(packVersion)state.packVersion=packVersion
   if(template==='Take'){
     model.skinMatrices=m.skinMatrices
@@ -57,10 +65,11 @@ export function previewInput(ctx,template,faceOnly=false){
     model.digits=state.digits
   }else{
     // Include only active physical controls in the persistent bake key.
-    const digits=motionPadInputs(s.digits,motionToeInputs(s.digits,template!=='Take'))
+    const pads=motionPadInputs(s.digits,motionToeInputs(s.digits,template!=='Take'))
+    const digits=motionLegInputs(s.digits,pads)
     if(digits)state.digits=model.digits=digits
   }
-  const fit=root.head.previewState(s.head)
+  const fit=root.head.previewState(state.head)
   if(faceOnly)return {model,state,fit}
   // The retargeter builds its source skeleton from these two small arrays.
   body.jointBase=root.jointBase.slice()

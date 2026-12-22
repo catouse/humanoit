@@ -57,11 +57,15 @@ Use **Anime face rig** in the viewport settings to switch between the illustrate
 
 ### Keep a gaze point while posing
 
-Under **Eyes → Motion → World target**, enter X, Y and Z in centimetres in the character's scene (Y up), or copy the current camera position once. Choose **Hold target**. Orbit the camera or turn the head in **Pose**: the point stays put. Static body and pose edits re-aim the eyes on release. Change coordinates and choose **Update target** to move it.
+Under **Eyes → Motion → World target**, enter X, Y and Z in centimetres in the character’s scene (Y up), or choose **Use camera position** to copy the camera’s current location. Choose **Hold target**. The point stays fixed as you orbit the camera or turn the head in **Pose**. Static body and pose edits re-aim the eyes on release. To move the point, change the coordinates and choose **Update target**.
 
-The two eyes share an approximate direction, not separate near-focus angles. The panel reports travel limits; if a pose puts the point behind the face, the last gaze stays in place. **Release** keeps that expression. Editing gaze manually, undoing or loading a project releases the point. Only the ordinary eye pose is saved. Idle and cursor motion remain independent preview effects.
+With **Face fidelity** on, the standard head aims each eye separately so the eyes can converge on a nearby point. With this option off or the illustrated face active, the eyes share a direction. The panel reports travel limits. If the point falls behind the face, the last gaze stays in place.
+
+**Release** keeps the expression. Editing gaze manually, undoing or loading a project releases the point. The project saves the eye pose. Idle and cursor motion remain independent preview effects.
 
 ## Shape a face in three views
+
+For a realistic close-up, [start with a stubble portrait](face-fidelity.md) and follow the face through grooming, skin detail, expression tests and export.
 
 Choose **Hair → Hairstyle → Shadow Blonde · Layered Waves** and preview **Smile** in **Face → Expression**. Open **Face → Precision → Points → Contour**. Select **Upper cheek · L** with **Mirror** on, then drag the point. Hold <kbd>Shift</kbd> to adjust depth. Keep the camera still and switch shading below the viewport.
 
@@ -105,6 +109,47 @@ In **Pose → Skeleton → Contact inspector**, pick a hand, forearm, thigh or f
 
 The support reading uses the lowest point. Region checks use skin weights to select patches, test triangle crossings and sample vertex-to-face distances on both sides. A gap can overestimate edge-to-edge clearance. Overlap is an estimate near the surface, not how far to move a whole limb. A crossing can have no measurable vertex depth. Check the pose from the side too.
 
+## Inspect the lower leg
+
+With the character package installed, open **Feet → Shape → Lower leg**. The settings are per side. All edits start at zero, preserving the original surface and material.
+
+1. In **Standing**, compare **Muscle bulk** with **Fat padding**. Bulk adds volume around the paired heads and the exposed flanks of soleus. Padding adds a smoother cover without enlarging the muscles. Both edit the fitted rest shape; neither measures a body fat percentage. Try matching the widest circumference, then compare the taper above the ankle.
+2. Hold bulk and padding fixed. Increase **Medial head length** or **Lateral head length** to extend just the inner or outer gastrocnemius belly towards the ankle. Compare both at −100 and +100, then vary only **Soleus junction height**. A higher junction leaves a longer free Achilles below soleus. Neither the origins at the knee nor the heel insertion move. Signed slider values are relative edits, not centimetres or percentages of muscle length.
+3. Adjust **Calf contours** to see the two heads at different heights and the sides of the soleus. Use **Shin muscles** for the front and outer side, and **Achilles transition** for the ridge and channels above the heel.
+4. Turn up **Muscle response**. Play **Heel raise** and **Weight shift** under **Test motion**. Compare 0% and 100% at the same frame. This control changes the surface with ankle pitch, knee bend, support and the estimated change in length of the calf paths. The added cover softens the visible relief without reducing the drive to the underlying muscles.
+5. Play **Sit on heels**. Scrub from high kneeling to the bottom at 2 s, then back up. Both the thigh and the calf flatten and widen. Compare different calf widths, then toggle **Brace calves** at the same weight. Bracing doubles the stiffness assigned to the muscle, not the passive cover or the heel. The toggle belongs to this preview, not to the saved character.
+6. At the same weight compare **Tissue stiffness** at −50%, 0% and +80% (0.5×, 1× and 1.8×). More stiffness shifts indentation from calf to thigh. The difference fades in deep compression rather than letting a soft calf collapse. The same setting speeds up recoil on landing when **Muscle response** is enabled. It changes neither resting size nor the activation cue. The multiplier is relative to the animation model, not a measured modulus.
+
+This test fits the ankle and instep to the floor and estimates vertical support from overlapping projected skin triangles on both legs. The load readout separates thigh–calf from seat–heel contact. The remaining load is not an internal knee force. The clip stops lowering at force balance or the bend limit; it does not force the pelvis onto the heels. **Dynamics** weight and gravity scale a nominal 70 kg load. This symmetric, quasi-static preview does not model impact, joint moments or measured tissue properties. It does not change arbitrary imported clips.
+
+**Keep this frame** saves the pose but not the flattened thigh and calf, so they can overlap slightly in the kept pose. Rig exports include **Muscle bulk** but not **Calf contours**, **Shin muscles**, **Achilles transition** or **Muscle response**.
+
+During continuous playback, lowering under load and pushing up give different responses at the same knee angle. Try a clip with an airborne phase and a landing. The calf briefly shifts towards the ankle and rebounds as support returns. Fast extension in the air can tense the calf, but a target hit needs a separate contact cue from the sampler (`footImpacts`, left and right, 0–1). This does not detect external targets. A small fullness cue builds with repeated work and fades at rest; it does not simulate circulation.
+
+Seeking in a live solve, crossing a loop cut or skipping more than 120 ms starts a fresh response. Baked previews replay their recorded response rather than integrating while you scrub.
+
+Choose **Calf** beside **Test motion** to inspect the fitted structures during playback. Use **Rear**, select a gastrocnemius head and toggle **Isolate**, or hide **Muscles** to trace the wide aponeurosis into the narrow Achilles tendon at the heel. Both heads and the deeper soleus follow the same curved interface. The fibre markings are illustrative and disappear in scalar views. **Pivots** marks the native knee and ankle. Close the inspector with **Esc**.
+
+Set **Muscle response** to 100%, pause **Heel raise** at 2 s and choose **Skin response**. The map shows the magnitude of the radial displacement from the two gastrocnemius heads and soleus (0–4+ mm). The legend reports the peak without clipping. Compare with 0% on the same side. It excludes joint motion, static contours, inertia along the shin and contact corrections. This is not a pressure map.
+
+The pose solver fits three internal muscle shapes to each leg. When a region shortens, its cross section grows. The surrounding skin follows the change in radius, with a correction for uneven triangle areas to limit net inflation. In deep flexion the skin behind the knee slides around the crease. Only connected neighbours are smoothed, not the adjacent surface of the thigh. This runs without opening the inspector or downloading an atlas.
+
+**Path Δ** estimates how much the selected head’s path to the heel has changed since the fitted rest pose. Negative means shorter. Select the Achilles tendon to see separate heel and forefoot pressure peaks when a plantar field is available. These are relative peaks, not fractions that add up to 100%. Without a pressure field, the response uses the leg load or, if that is unavailable, proximity to the floor.
+
+The calf view works without Footsie 2. Opening **Calf** loads the optional **BodyParts3D** atlas on demand. If it is missing or fails verification, the inspector fits procedural sections instead. You can install **Lower leg anatomy** with Companion in [Packages](packages.md#browser-preview), then choose **Retry atlas**. This does not change the character’s surface, controls or saved project.
+
+The atlas fits 45 surfaces to the selected leg: 30 bone surfaces from the distal femur to the toes, 14 muscle surfaces including both gastrocnemius heads, and the Achilles tendon. The right side uses a mirrored source. The exposed Achilles runs from a fixed landmark on the fitted heel bone to the moving junction below the two heads. Its sheet is constrained between soleus and the skin. The visible span changes with flexion; it does not represent the entire intramuscular aponeurosis or a volume-preserving tendon. Bones are rigid after fitting; superficial tissue follows the moving skin and the calf’s existing load signals. **Activation** shows relative drive independent of the surface sliders. **Thickness** estimates skin cover from radial sections and nearby surface samples where available. These are animation guides, not measurements of individual anatomy, tendon strain or muscle force. Extreme joint angles can still produce overlaps.
+
+With the atlas installed, both gastrocnemius heads and the soleus share a sliding interface bounded by the posed skin and bones. The inspector rebuilds closed surfaces from ordered sections so a compressed fold does not turn the triangles through each other. **Tissue shift** shows the absolute change in surface depth along the shin’s front–back axis since fitting (0–40+ mm), not contact force. Gray structures are outside this solve.
+
+Select a participating muscle for **Slide** (mean travel along the shin, positive toward the knee) and **Volume** (enclosed surface volume relative to its own fitted rest). When space runs out, volume can drift rather than forcing the muscle through its neighbours. The detailed atlas and the skin share the same muscle motion. The optional atlas is not a second physics pass on the character, nor does it solve contact between every pair of structures.
+
+## Compare lower leg mechanics
+
+In **Feet → Test motion**, choose **Mechanics**. **Pressure** opens a cross section. Change the probe force or height, then switch to **Difference** to see where the skin moves. **Heel raise** estimates forces for a prescribed movement. **Muscle drive** does the reverse: change the resisting moment to see how far the same muscle input rotates the ankle.
+
+Both panels show the same character, angle and camera. The inspector is independent of the saved project, animation timeline and export. See [Calf mechanics](calf-mechanics.md) for units, controls and limits.
+
 ## Paint a streak of color
 
 To try the [two-tone tint](images/hair.webp), choose **Shadow Blonde · Layered Waves** in **Hair → Hairstyle → Library**. Open **Edit hairstyle → Edit** and set **Color** to `#115775`. Choose **Strands → Tint** and set **Accent color** to `#D65BF5`. Start with **Radius** at 52 px and **Strength** at 80%. Click a few neighboring locks. Hold <kbd>Alt</kbd> while dragging to turn the head without painting.
@@ -141,6 +186,7 @@ Use **Save As** to choose a project folder and keep an editable copy before buil
 - **A posed character for another viewer** — Choose **Export → Rigged model** for a GLB with the visible outfit. The exported mesh keeps the posed fit. Live cloth simulation stays in the editor.
 - **A character with motion** — In **Pose → Rigging**, choose **Build rig**. Shape editing locks while the rig is attached. Choose **Portable · 4 weights** for standard Three.js playback. Under **GLB motion**, select a clip and set its range or choose **Use full clip**, then **Export animation rig**. Choose **Remove rig** to edit proportions again.
 - **Surface detail** — Choose **Export → Material maps** for face and body PNGs or **Face textures** for the face alone. **Surface model** exports OBJ geometry only.
+- **A character for a game engine** — Choose **Export → Game-ready GLB**, then follow the [material setup guide](game-engines.md) for eyes, skin and hair.
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
 
 An editable project can include local assets. Review the [component terms](../LICENSES.md) before sharing one.

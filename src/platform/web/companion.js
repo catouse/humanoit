@@ -23,6 +23,7 @@ const features={
 const routes={
   cloth:['/api/clothing/bake'],garment:['/api/clothing/nedo/garment'],voice:['/api/voice/bake'],
   wizard:['/api/humanoit/wizard/generate','/api/humanoit/wizard/scan','/api/humanoit/wizard/poll'],
+  projects:['/api/humanoit/projects','/api/humanoit/projects/hairstyles'],
   keys:['/api/humanoit/keys'],lips:['/api/forma-lips/status','/api/forma-lips/height'],
   hair:['/api/forma-hair/status','/api/forma-hair/concept','/api/forma-hair/shape','/api/forma-hair/poll',
     '/api/forma-hair/safe-start','/api/forma-hair/safe-poll','/api/forma-hair/safe-setup']
@@ -191,8 +192,15 @@ export function createConnection(){
         const feature=data.capabilities?.[key]
         if(typeof feature?.available!=='boolean')throw Error()
         const changed=!services.connection||JSON.stringify(services[key])!==JSON.stringify(feature)
-        services.connection={available:true}
+        services.connection??={available:true}
         services[key]=feature
+        // Older versions, and any Companion without a configured folder,
+        // simply omit it. Never probe for the service separately.
+        if(key==='connection'){
+          const {projects}=feature
+          if(/^companion-[a-f0-9]{16}$/.test(projects))services.projects={available:true,folder:projects}
+          else delete services.projects
+        }
         checked.set(key,Date.now())
         if(feature.available&&['cloth','garment','voice'].includes(key)){
           try{localStorage.setItem(storageKey(key),feature.backend)}catch{}
@@ -331,7 +339,8 @@ export function createConnection(){
   async function request(key,url,options={}){
     let path=url.replace(/^\.\//,'/')
     if(path==='/api/clothing/nedo/metal')path='/api/clothing/nedo/garment'
-    const supported=key==='packages'?supportsPackageRoute(path,services.packages):routes[key]?.includes(path)
+    const supported=key==='packages'?supportsPackageRoute(path,services.packages):
+      routes[key]?.includes(key==='projects'?path.split('?')[0]:path)
     if(!supported||!enabled(key))throw Error('Unavailable companion request.')
     const current=grant
     const signal=options.signal?AbortSignal.any([options.signal,session.signal]):session.signal

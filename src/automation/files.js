@@ -3,13 +3,22 @@ import {projectStore} from '../app/project-catalog.js'
 import {isRigged} from '../rig/modes.js'
 import {validAsset} from '../platform/project-file.js'
 
-export async function run(ctx,name,args,{signal,progress}){
+export async function run(ctx,name,args,{signal,progress,guard}){
   signal.throwIfAborted()
   if(!projectStore||projectStore.connected===false)
-    throw new CommandError('Choose and authorize a Projects folder in Open or Save As.')
+    throw new CommandError('Choose and authorize a Projects folder in Open or Save As, or set HUMANOIT_PROJECTS for Companion.')
   const folderId=projectStore.id
   const current=()=>ctx.origin.folderId===folderId?ctx.origin.file??null:null
   switch(name){
+    case 'humanoit_import_beard_fit':{
+      const {importBeard}=await import('./import-beard.js')
+      const {groomRevision,forgetBrushView}=await import('./face-groom.js')
+      guard()
+      if(ctx.s.engine!=='epic'||!ctx.body?.head||!ctx.model?.head)throw new CommandError('Choose a character with a fitted face.')
+      const result=await importBeard(ctx,args,guard,groomRevision)
+      if(result.applied)forgetBrushView(ctx)
+      return result
+    }
     case 'humanoit_list_projects':{
       const rows=await projectStore.list()
       const start=args.offset??0,end=start+100
@@ -27,10 +36,24 @@ export async function run(ctx,name,args,{signal,progress}){
         throw new CommandError('The active project changed. Nothing was saved. Verify the working copy with humanoit_list_projects.')
       if(!args.name&&(!current()?.endsWith('.humanoit')||!ctx.origin.version))
         throw new CommandError('Supply a new name to save this document as a .humanoit project.')
-      progress('Saving project…')
-      try{await ctx.files.saveProject(args.name,signal)}
+      if(args.mode&&(!args.expectedFile?.endsWith('.humanoit')||!ctx.origin.version||
+        (args.mode==='checkpoint')!==!!args.name))throw new CommandError('Verify the active working file and save mode.')
+      progress(args.mode==='autosave'?'Checking project recovery…':'Saving project…')
+      try{
+        if(args.mode==='autosave'){
+          const status=await ctx.files.queueSave(signal)
+          return {file:args.expectedFile,status}
+        }
+        if(args.mode==='checkpoint'){
+          await ctx.files.checkpoint(args.name,signal)
+          return {file:args.name+'.humanoit',status:'saved'}
+        }
+        await ctx.files.saveProject(args.name,signal)
+        if(args.mode==='flush')return {file:args.expectedFile,status:'saved'}
+      }
       catch(e){
         if(e.status===409)throw new CommandError('That name is taken or the file changed on disk. Save As with a new name.')
+        if(args.mode==='autosave')throw new CommandError('Autosave could not be verified. Check the working file and flush before continuing.')
         throw new CommandError('Could not save. Check folder permissions and editor warnings.')
       }
       return {file:current()}
@@ -40,11 +63,19 @@ export async function run(ctx,name,args,{signal,progress}){
   }
 }
 
-async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution},folderId,signal,progress){
+async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution,boneNames},folderId,signal,progress){
   if(preset!=='rigged'&&ctx.s.engine!=='epic')
     throw new CommandError('This character supports the rigged preset only.')
   if(preset==='animation'&&!isRigged(ctx.s))
     throw new CommandError('Build the animation rig in Pose → Rigging first.')
+  const {pendingExportTerms}=await import('../app/download.js')
+  signal.throwIfAborted()
+  const terms=pendingExportTerms(ctx,preset==='rigged'?'glb':preset)
+  if(terms.length){
+    // Show the first notice without waiting, so MCP can report the blocker immediately.
+    terms[0]()
+    throw new CommandError(`Accept the ${terms.map(term=>term.title).join(' and ')} in the editor, then retry.`)
+  }
   const result=await ctx.task('Preparing GLB export…',async()=>{
     const {exportAsset}=await import('../app/export.js')
     signal.throwIfAborted()
@@ -62,7 +93,7 @@ async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution},folderId,s
         if(saved.file!==file||!saved.version)throw Error('Could not verify GLB.')
         ctx.notify('Exported '+file+' to Projects.')
         return {file,bytes:bytes.byteLength,preset,textureSize}
-      })
+      },{names:boneNames})
     }catch(error){
       if(error instanceof CommandError)return error
       if(error.status===409)return new CommandError('Choose a new export name. Existing files are never replaced.')

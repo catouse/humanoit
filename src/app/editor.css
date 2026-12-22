@@ -351,7 +351,7 @@ button.danger{color:#ed8a7e}button.primary.danger{background:#ae3755;color:white
 .donor.blank{color:var(--faint);background:var(--fill)}
 .blend-orbit{stroke:#e4dbff;stroke-width:1.5;fill:#4f396932;stroke-dasharray:3 3}
 .donor{width:max-content}
-.atlas.line{min-height:44px;padding:0 8px 10px;margin-bottom:3px}.atlas .select{max-width:95px}
+.atlas.line{min-height:44px;padding:0 8px 10px;margin-bottom:3px}.atlas .select{max-width:95px}.game-bones .select{max-width:62%}
 .tool-panel .skin-panel{background:transparent;color:var(--text);--muted:var(--sub);font-size:12px}
 .tool-panel .sk-intro{padding:10px var(--gap);gap:9px}
 .tool-panel .skin-panel details,.tool-panel .sk-files{border-color:var(--line)}

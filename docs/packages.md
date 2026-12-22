@@ -4,7 +4,9 @@
 
 The local web editor opens Petite without the Companion installer or package setup. The first load requests a manifest and about 83 MB of character files. Reopening checks the manifest and reuses verified browser cache entries. Clearing site data or switching origins requires another download. The [content library](#humanoit-content-library), landmark models and anatomy load when used.
 
-Set `HUMANOIT_PREVIEW_HOME` in `.env.local` to a private directory outside the checkout. An explicit `HUMANOIT_HOME` takes precedence. The directory must contain `PrivateAssets/CharacterRuntime`, `PrivateAssets/Materials` and `PrivateAssets/Library`. To stage the three optional tools from verified local packages, run `node scripts/character-runtime/stage-features.mjs <packages-directory> <preview-home>`. Restart the preview after changing the character data.
+To make this directory, run `npm run setup:local`. See [local setup](local-setup.md). Or set `HUMANOIT_PREVIEW_HOME` in `.env.local` to a private directory outside the checkout. An explicit `HUMANOIT_HOME` takes precedence. The directory must contain `PrivateAssets/CharacterRuntime`, `PrivateAssets/Materials` and `PrivateAssets/Library`. To stage the optional tools from verified local packages, run `node scripts/character-runtime/stage-features.mjs <packages-directory> <preview-home>`. It also stages `lower-leg.bin` when present. To stage only this atlas, append `lowerLeg` to the command. A missing leg atlas does not block staging the other tools; a corrupt file fails verification. Restart the preview after changing the character data.
+
+**Feet → Calf** requests the processed atlas from `library/<sha256>` on first use, not at startup. The full `test:web` inventory check expects all staged objects. If the browser library is unavailable, **Settings → Integrations → Packages → Lower leg anatomy → Set up with Companion** lets you review and download just this package. A connected, compatible Companion can supply a verified local copy. No pairing or installation happens when opening Calf. Without either source you can use procedural sections and choose **Retry atlas** after repairing the package.
 
 Run `npm run dev` or run `npm run build:web` followed by `npm run preview:web`. Use `npm run test:web` after building. The local server provides the private files separately. The static build alone cannot serve a character. A release needs approved sources for the character manifest, objects, worker inputs and library objects. Keep private preview files out of release artifacts.
 
@@ -19,6 +21,10 @@ The [v1.1 file inventory](#file-inventory) checks the older Companion pack. The 
 ### Release configuration
 
 The packaged browser server accepts an approved version 1 manifest as JSON in `HUMANOIT_CHARACTER_MANIFEST`. Without it, character routes return 404. Each file must be available at `character/<sha256>` in the configured object store. The server resolves the three named worker inputs from those same objects. Library files including face matching, pose matching and anatomy use `library/<sha256>`. The build never uploads these objects. Preview files and paths must stay private.
+
+## Local beard fitting
+
+The [photo fit script](../skills/humanoit-hair/references/beard.md) reuses the verified **Face landmarks** package. Supply a private binary mask or an authorized local detector checkpoint. Companion ships the MCP guide. Python, detector libraries, weights and fit output stay on the operator’s machine. No detector download is offered in the editor.
 
 ## Companion character packs
 
@@ -70,6 +76,7 @@ The [publisher manifest](../services/character-pins.json) identifies 23 inputs f
 | Soft Porcelain v1 | Optional Humanoit skin, 16.9 MB. Select **Style → Skin → Library**. Gray controls roughness and optionally bump detail. Skin JSON and projects save the selection and controls. Each computer needs the same verified maps. |
 | Face and pose landmarks | [Google MediaPipe](../public/licenses/MediaPipe.txt). Face and pose matching fetch 3.76 and 9.40 MB respectively on first use. Inference runs in the browser. |
 | Facial anatomy | [BodyParts3D](../public/licenses/BodyParts3D.txt). Upper face simulation and inspection use a 260 KB atlas prepared from 15 welded, simplified and compressed surfaces from the 20130619 archive. Without the atlas, use the joint rig. |
+| Lower leg anatomy | [BodyParts3D](../public/licenses/BodyParts3D.txt). The browser caches the verified 435 KB atlas. Companion fetches 45 pinned left leg surfaces from the same release (about 1.6 MB by HTTP range), verifies each OBJ, welds and packs them locally. Both paths use the same output digest. |
 | Lip relief | The editor generates a 512 × 256 height field. A custom lip map takes precedence until you remove it. |
 | Legacy Momentum | [Meta MHR v1.2.2](../public/body/NOTICE.txt). `scripts/body/pack.py` creates `Addons/body/momentum.fmr` from local inputs. With the rig alone, `packages:check` reports 1/3. Studio also reads `Addons/studio/momentum.skin` for skin optics and `Addons/studio/momentum.ao` for ambient occlusion. Neither map has a public download or build script. |
 | Stocking detail | Sakura Rabbit’s Stocking Tears project. Weave, folds, tear masks and contact data are local only. Rights review pending. No automatic download. Basic tears work without this package. |

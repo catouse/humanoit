@@ -15,13 +15,25 @@ export function packagesPage(){
   const hair=hairSetup(signal)
   if(directLibrary){
     const library=contentLibrary(signal,true)
+    const atlas=web&&button('Set up with Companion',async()=>{
+      atlas.disabled=true
+      try{
+        const {characterSetup}=await import('../character-setup.js')
+        const result=await characterSetup({addon:'lowerLeg'})
+        if(result?.verified.includes('lowerLeg'))status.textContent='Lower leg anatomy verified. Open Calf or choose Retry atlas.'
+      }catch(error){status.textContent=error.message}
+      finally{atlas.disabled=false}
+    },'Download','secondary')
     const content=div('package-list',
-      info('Character files, library items, photo landmarks and facial anatomy download on demand and are cached in this browser.'),
-      library.element,loopback?migrationStatus():null,h('h3','package-section','Native jobs'),
+      info('Character files, library items, photo landmarks and anatomy download on demand and are cached in this browser.'),
+      library.element,loopback?migrationStatus():null,
+      web&&[h('h3','package-section','Lower leg anatomy'),
+        div('setting-row',info('Feet → Calf uses the browser library first. If unavailable, you can install a local copy with Companion.'),atlas),status],
+      h('h3','package-section','Native jobs'),
       info('Use Companion settings to set up portrait hair generation and cloth simulation. Voice baking also needs local speech models and a face mapping.'),
       hair.card,attr(h('a','','Licenses and credits'),{href:'./licenses/index.html',target:'_blank',rel:'noopener noreferrer'}))
     return {id:'packages',title:'Packages',scope:'This browser',fields:[],content,
-      aliases:'local assets models hair SAFE-Hair face pose MediaPipe skin footsie feet standing anatomy jewelry accessories',
+      aliases:'local assets models hair SAFE-Hair face pose MediaPipe skin footsie feet standing anatomy lower leg calf jewelry accessories',
       load:()=>{if(web&&currentCompanion()?.connected)return hair.load()},dispose:()=>lifetime.abort()}
   }
   const list=h('ul','package-inventory')
@@ -64,7 +76,7 @@ export function packagesPage(){
         if(id==='textiles'&&missing?.length)
           return h('li','',h('details','',h('summary','',item.title+' · Optional'),
             info(item.use+' Place the nine verified PNGs in Addons/textiles under your private pack. The clothes also work without them.')))
-        return row(item.title,missing&&missing.length===0,['skin','athletic','momentum','stockings'].includes(id)?'Optional':'Missing')
+        return row(item.title,missing&&missing.length===0,['skin','athletic','momentum','stockings','lowerLeg'].includes(id)?'Optional':'Missing')
       }),...Object.entries(models).map(([id,item])=>row(item.title,data?.installed?.includes(id))))
       if(!web||currentCompanion()?.connected){
         if(web&&!currentCompanion().enabled('hair'))await currentCompanion().checkNative(signal,['hair'])

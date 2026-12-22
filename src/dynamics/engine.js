@@ -6,6 +6,7 @@ import {airToes} from './air-toes.js'
 import {createPressure} from './pressure.js'
 import {plantarBinding} from '../extremities/foot-contact.js'
 import {rollFingerPads} from './finger-roll.js'
+import {applyLowerLeg,beforeLegIK,finishKnees} from '../extremities/lower-leg.js'
 import {createPlantarField,motionPadInputs,padStrength} from './plantar.js'
 
 export const defaults={palm:false,weight:100,lateral:0,forward:0,gravity:100,softness:100,joints:100,spread:100,
@@ -307,8 +308,11 @@ export function createDynamics(body,model){
       tmp.fromArray(j,3*i).applyMatrix4(matrices[i]).toArray(joints,3*i)
       q.fromArray(source.rotations,4*i).premultiply(turns[i]).normalize().toArray(frame.rotations,4*i)
     }
+    // Each output vertex reads only its own source coordinates, so p
+    // doubles as temporary storage when removing an active calf response.
+    const inputPositions=beforeLegIK(body,model.rest,source,model.digits,p)
     for(let i=0,k=0;k<size;i++,k+=3){
-      const x=src[k],y=src[k+1],z=src[k+2]
+      const x=inputPositions[k],y=inputPositions[k+1],z=inputPositions[k+2]
       let u=0,v=0,w=0
       for(let a=offsets[i];a<offsets[i+1];a++){
         const m=matrices[jointIds[a]].elements,wgt=weights[a]
@@ -388,6 +392,12 @@ export function createDynamics(body,model){
       leg.state.contactSamples=area
     }
     if(s.self&&input?.fingerRoll===true)rollFingerPads(frame,ids,regions,Math.min(softness('hands'),softness('arms')),pressure)
+    // Use the solved contact and joint trajectory, not the pre-IK motion
+    // state that was removed with the source deformation above.
+    const calf=applyLowerLeg(body,model.rest,frame,model.digits,loads,pressure,
+      {time,previous:continuous?history.calf:null,settings:s})
+    if(calf)frame.calfMotion=next.calf=calf
+    frame.kneeFold=finishKnees(body,model.rest,frame,model.digits)
     history=next
     normals(p,triangles,out.normals)
     const {bands,probe}=solvePressure(frame,{...tools,cuff:s.cuffs?tools.cuff:null,

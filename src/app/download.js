@@ -1,6 +1,16 @@
 import {createExportConsent} from '../epic/export-terms.js'
+import {exportGroom,hairExportConsent} from '../hair-studio/export-terms.js'
 
 export const confirmExport=createExportConsent()
+
+export function pendingExportTerms(ctx,kind){
+  const terms=[]
+  if(ctx.s.engine==='epic'&&kind!=='csv'&&!confirmExport.accepted())terms.push(confirmExport)
+  const studio=ctx.stage?.figure?.studio
+  const hair=hairExportConsent(exportGroom(ctx.s.look,studio,kind),studio?.asset,studio?.assetId)
+  if(hair&&!hair.accepted())terms.push(hair)
+  return terms
+}
 
 export async function download(data,name,type='application/octet-stream',{covered=/\.(?:glb|gltf|obj|zip|face|body|mhb|mha|uhmotion)$/i.test(name)||type==='application/zip'}={}){
   if(/\.dna$/i.test(name))return false

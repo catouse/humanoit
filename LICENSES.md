@@ -4,13 +4,17 @@ The [MIT License](LICENSE) covers original Humanoit code and documentation, incl
 
 Except for the three Soft Porcelain maps, the grant excludes models, data, artwork and media. It also excludes third-party material, branding, private inputs and material pending rights review. Check the terms below for each component you use or distribute, including any assets embedded in an export. See the [editor credits](public/licenses/index.html) for the notices included in the web build.
 
+## Optional local beard analysis
+
+The source-only adapter accepts masks or a user-provided [prashants975 beard segmentation checkpoint](https://github.com/prashants975/Beard-Hair-Image-Segmentation/blob/main/models/best_hair_117_epoch_v4.pt). The repository license does not establish permission to redistribute every training input or weight. Review the publisher and [Ultralytics terms](https://www.ultralytics.com/license) for your use. No detector weights, Python environment or fitted data are supplied. See [local setup](skills/humanoit-hair/references/beard.md).
+
 ## Code and runtimes supplied with the editor
 
 | Component and scope | License or notice |
 | --- | --- |
 | NixieFX controls in `src/app/nixie/` | [NixieFX MIT license](public/licenses/NixieFX.txt) |
 | Curl mathematics adapted from [GroomLab](https://github.com/thekesslereffect/groomlab/tree/596391487a37e20f6216fed06666a637609be96e) in `src/hair-studio/lock-curl.js` | [Apache 2.0](public/licenses/GroomLab-LICENSE.txt) and [notice and modifications](public/licenses/GroomLab-NOTICE.txt) |
-| AnyHair solver in `public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `src/hair-studio/` | [Apache 2.0](public/hair-solver/LICENSE) and [DSH Studio notice](public/hair-solver/NOTICE.txt) |
+| AnyHair solver in `public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `src/hair-studio/` | [Apache 2.0](public/hair-solver/LICENSE) and [baitouwuya notice](public/hair-solver/NOTICE.txt) |
 | MediaPipe Tasks Vision and browser WebAssembly dependencies | [MediaPipe](public/licenses/MediaPipe.txt) and [native dependencies](public/licenses/Native-Web.txt) |
 | Scattering in `src/precision/` | [Separable SSS](public/licenses/SeparableSSS.txt) |
 | Bundled packages and fonts | [Dependency licenses](public/licenses/Dependencies.txt) |
@@ -37,9 +41,9 @@ The two Anime cards in `public/thumbs/bodies/anime.webp` and `public/thumbs/face
 | Momentum Human Rig, pose data and studio maps | [Apache 2.0](public/body/LICENSE.txt) and [Meta notice](public/body/NOTICE.txt) |
 | Photo hair generation with SAFE-Hair | The [model and reference data licenses](public/licenses/SAFE-Hair.txt) limit this combination to internal noncommercial research. Companion downloads these inputs separately. |
 | Face and pose landmark models | [MediaPipe model sources and notices](public/licenses/MediaPipe.txt) |
-| Preprocessed facial anatomy | [BodyParts3D, CC BY 4.0](public/licenses/BodyParts3D.txt) · [20130619 archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20130619/) |
+| Preprocessed facial and lower leg anatomy | [BodyParts3D, CC BY 4.0](public/licenses/BodyParts3D.txt) · [20130619 archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20130619/) |
 | Local Stocking detail package in `Addons/stockings` and associated behavior | Adapted from Sakura Rabbit’s updated Stocking Tears project. Sources include `Wazi_Normal_Tension.psd`, `Fabric_Linen_Normal.png`, the `Resources/dong` stocking masks, the pull and contour scripts and the tear and fabric shaders. Third-party material. Distribution pending review. |
 | Footsie 2 v2 · Standing study and fitted identity | [Humanoit content terms and attribution](public/licenses/index.html#footsie2). The editor downloads the fitted controls, skin detail, animation, attachments and modified [BodyParts3D atlas](public/licenses/BodyParts3D.txt). Original study inputs and the source rig remain private. |
 | Local After Hours textile detail v1 in `Addons/textiles` | Private material maps generated with Google Nano Banana from user-provided fabric samples. [Gemini API terms](https://ai.google.dev/gemini-api/terms) and the source owners’ rights apply. The references, generated images and derivatives have no redistribution clearance and are excluded from the source, web build and Companion installer. |
 | MetaHuman Speech models and face mapping | Check the agreement supplied with the local speech package, including [publisher terms](public/licenses/Unreal-Engine.txt) for covered technology. |
-| Cloth baking | The separately installed [NeDO Blender integration](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/THIRD_PARTY_NOTICES.md) uses GPL-3.0-or-later and documents Apache-2.0 upstream components. [NeDO-Metal](https://github.com/eDeveloperOZ/NeDO-Metal/blob/6322482fb651c9f0c5016c982587b8d3acc442a2/LICENSE) uses Apache 2.0. The optional CUDA graph path uses a user-installed [PyTorch](https://github.com/pytorch/pytorch/blob/main/LICENSE) (BSD-style license); no PyTorch or CUDA binaries are bundled. |
+| Cloth baking | The separately installed [NeDO Blender integration](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/THIRD_PARTY_NOTICES.md) uses GPL-3.0-or-later and documents Apache-2.0 upstream components. On Windows, setup downloads its official [prebuilt accelerator](https://pypi.org/project/nedo-blender-native/1.6.2/) and the MIT-licensed [Zig compiler](https://github.com/ziglang/zig/blob/master/LICENSE) from PyPI. Humanoit distributes neither. [NeDO-Metal](https://github.com/eDeveloperOZ/NeDO-Metal/blob/6322482fb651c9f0c5016c982587b8d3acc442a2/LICENSE) uses Apache 2.0. The optional CUDA graph path uses a user-installed [PyTorch](https://github.com/pytorch/pytorch/blob/main/LICENSE) (BSD-style license); no PyTorch or CUDA binaries are bundled. |

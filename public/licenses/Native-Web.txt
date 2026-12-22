@@ -5,10 +5,10 @@ These acknowledgements supplement the AnyHair and MediaPipe notices.
 They apply only to the corresponding software components. The trained
 models have separate provenance. See MediaPipe.txt for their sources.
 
-AnyHair by DSH Studio
+AnyHair by baitouwuya
 ---------------------
 
-Copyright 2026 DSH Studio. Apache License 2.0.
+Copyright 2026 baitouwuya. Apache License 2.0.
 See hair-solver/LICENSE and hair-solver/NOTICE.txt.
 https://github.com/baitouwuya/any-hair/tree/cd15edd88e174b45b95415b825800dbc7daa8569
 

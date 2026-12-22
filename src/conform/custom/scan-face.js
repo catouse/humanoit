@@ -1,3 +1,4 @@
+import {supportedSurface} from './partial.js'
 import {Matrix3,Quaternion,Vector3} from 'three'
 import {HEAD,JOINTS} from '../../head/archive.js'
 import {normals} from '../../math/mesh.js'
@@ -48,6 +49,23 @@ function solve(a,b,damping){
   if(!b.every(Number.isFinite))throw Error('The face constraints do not determine a stable fit.')
 }
 
+// Accumulate the lower triangle of the normal equations. Keep the order of
+// the sums, since a saved fit has to reproduce the same coefficients.
+function addRow(a,rhs,n,d,weight,error){
+  for(let i=0,k=0;i<n;i++,k+=n){
+    const f=weight*d[i]
+    rhs[i]+=f*error
+    for(let j=0;j<=i;j++)a[k+j]+=f*d[j]
+  }
+}
+function addPoint(a,rhs,n,x,y,z,weight,ex,ey,ez){
+  for(let i=0,k=0;i<n;i++,k+=n){
+    const fx=weight*x[i],fy=weight*y[i],fz=weight*z[i]
+    rhs[i]=rhs[i]+fx*ex+fy*ey+fz*ez
+    for(let j=0;j<=i;j++)a[k+j]=a[k+j]+fx*x[j]+fy*y[j]+fz*z[j]
+  }
+}
+
 // Each overlapping patch sees the same residual at a blended point.
 // Weighting its local system by its share of that point gives a separable
 // upper bound on the squared error of the combined displacement.
@@ -60,13 +78,6 @@ function update(p,mean,change,state,rows,prior,smooth,damping){
   const x=vec(),y=vec(),z=vec(),axis=vec(),a=new Float64Array(n*n),rhs=vec()
   const inv=quaternion.clone().conjugate(),u=new Vector3(),gap=new Vector3()
   if(n>modes)x[modes]=y[modes+1]=z[modes+2]=1
-  function add(d,weight,error){
-    for(let i=0;i<n;i++){
-      const f=weight*d[i]
-      rhs[i]+=f*error
-      for(let j=0,k=n*i;j<=i;j++)a[k+j]+=f*d[j]
-    }
-  }
   for(let i=0;i<ids.length;i++){
     const v=ids[i]-JOINTS,w=p.weights[i]
     if(v<0||v>=HEAD||!w)continue
@@ -87,14 +98,14 @@ function update(p,mean,change,state,rows,prior,smooth,damping){
     if(terms)for(let h=0;h<terms.length;h+=5){
       u.fromArray(terms,h).applyQuaternion(inv)
       for(let j=0;j<n;j++)axis[j]=u.x*x[j]+u.y*y[j]+u.z*z[j]
-      add(axis,w*terms[h+3],terms[h+4])
+      addRow(a,rhs,n,axis,w*terms[h+3],terms[h+4])
     }
     if(overlap){
       // A vertex with no correspondence still constrains continuity.
       // Stored translations use mm. The shape model uses cm.
       gap.set(px+change[t]-.1*translation[0],py+change[t+1]-.1*translation[1],
         pz+change[t+2]-.1*translation[2]).applyQuaternion(inv)
-      add(x,w*smooth,gap.x-lx);add(y,w*smooth,gap.y-ly);add(z,w*smooth,gap.z-lz)
+      addPoint(a,rhs,n,x,y,z,w*smooth,gap.x-lx,gap.y-ly,gap.z-lz)
     }
   }
   for(let j=0;j<modes;j++){
@@ -162,8 +173,9 @@ export async function createFacePass(b,cfg,closest,frame){
       if(icp){
         const normal=normals(data,b.triangles)
         for(let i=0;i<HEAD;i++){
-          const k=3*i,{normal:n,point:p,distance}=closest(data,k)
+          const k=3*i,hit=closest(data,k),{normal:n,point:p,distance}=hit
           if(distance>tolerance||n.dot(u.fromArray(normal,k))<compatibility)continue
+          if(cfg.partialHead&&!supportedSurface(data,k,normal,hit))continue
           count++
           plane(i,p.x,p.y,p.z,icp/30*(.1+.9*mask[i]),n.x,n.y,n.z)
         }

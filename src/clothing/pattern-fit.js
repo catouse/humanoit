@@ -1,3 +1,4 @@
+import {trouserLayout} from './trousers.js'
 import {followLap,constrainLap} from './seated-pleats.js'
 import {Matrix4,Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.js'
@@ -122,7 +123,9 @@ export function arrangement(pattern,{body,frame,item,layer=0}={}){
     if(pattern.kind==='shirt')return curve(184,235,235,363,430,519)
     return dy<=555?curve(184,235,254,363,430,555):lerp(254,342,555,905)
   }
+  const trousers=custom&&pattern.trousers&&frame?.joints&&body?trouserLayout(pattern,body,frame,fit):null
   function panelLayout(panel){
+    const wrap=trousers?.(panel)
     const points=panel.points
     const center=panel.layout?.x??(Math.min(...points.map(p=>p.x))+Math.max(...points.map(p=>p.x)))*.5
     const origin=panel.layout?.y??Math.min(...points.map(p=>p.y))
@@ -137,7 +140,10 @@ export function arrangement(pattern,{body,frame,item,layer=0}={}){
       const u=.5+dx/(2*width)
       const pos=at(Math.min(high-.08,Math.max(waist-.205*scale,vertical)),u,side)
       let x=pos.x,z=pos.z,y=vertical,restY=localY
-      if(custom){
+      if(wrap){
+        const point=wrap(dx,dy)
+        x=point.x;y=point.y;z=point.z
+      }else if(custom){
         x=localX
         z=at(vertical,.5,side).z+sign*.016
       }else{

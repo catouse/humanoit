@@ -1,5 +1,6 @@
 // Head has its own order even while Body, Hair and Clothing are independent.
 // Both the live graph and the MCP poll use the same decision about what is next.
+export const lipGuidance='For a reviewed closed-mouth patch, follow the local 3D lip fit in humanoit://face. Check the cut, fit front contours, side silhouette and curvature together, then verify lower-lip slope and the full face. Use fitPortrait lip-shape for photo-only geometry and lips for color. Preserve a reviewed 3D fit.'
 export const faceViews=['triptych','eyes','lips']
 // Previously a Head render with three angles was stored under "comparison".
 // Keep that evidence on resume, but never present it as a matched sheet.
@@ -23,7 +24,7 @@ export function headStep(state){
   if(last&&last.verdict!=='PASS')return {label:'Rework Head',action:last.notes+' Recheck and publish a fresh fit-preview.'}
   const missing=missingViews(head)
   if(missing.length)return {label:'Eyes, lips and skin',
-    action:(head.surface?.orbit?'Recheck geometry edits with humanoit_verify_head using the intensive overviewId. ':'')+'Check pitch and scale first. Use fitPortrait lip-shape for geometry, lips for color. Check eyes, brows, skin, lighting and neck. Publish supporting Head captures in slots '+missing.join(', ')+'. '+compare}
+    action:(head.surface?.orbit?'Recheck geometry edits with humanoit_verify_head using the intensive overviewId. ':'')+'Check pitch and scale first. '+lipGuidance+' Check eyes, brows, skin, lighting and neck. Publish supporting Head captures in slots '+missing.join(', ')+'. '+compare}
   if(last?.role==='lead')return {label:'Head ready for review',action:'Keep the character unchanged. Request review with agents:[] and inspect the fresh review-sheet.'}
   if(last?.role==='critic')return {label:'Lead inspection',action:'Inspect this exact preview and crops personally. Record lead headVerdict with geometry, portrait and motion findings.'}
   return {label:'Check likeness and motion',

@@ -11,6 +11,8 @@ import {stateFor} from './runtime.js'
 import {sharedKey,draftKey,parseFace,applyFace,faceDocument,faceJSON} from '../precision/document.js'
 
 import {presetChoices} from './preset-parts.js'
+import {preference,setPref} from './preferences.js'
+import {boneNames} from '../rig/bone-names.js'
 const profileOnly=import.meta.env?.HUMANOIT_PROFILE_ONLY
 import {hasConversion} from '../character/compatibility.js'
 let popup
@@ -100,9 +102,11 @@ export function bindDialogs(ctx){
     if(/\.glb$/i.test(file.name))return ctx.chooseGarment(file)
     return ctx.importDocument(file)
   }
-  ctx.customMesh=async (file,example=false)=>{
-    const {customDialog}=await import('./custom-dialog.js')
-    return customDialog(ctx,modal,file,example)
+  ctx.customMesh=async (file,example=false,variant='combined')=>{
+    let module
+    try{module=await import('./custom-dialog.js')}
+    catch(error){return ctx.notify('Custom fitting unavailable. Check the character package in Settings → Packages. '+error.message,true)}
+    return module.customDialog(ctx,modal,file,example,variant)
   }
   ctx.conformMesh=async file=>{
     if(profileOnly){
@@ -174,6 +178,12 @@ export function bindDialogs(ctx){
     await ctx.replace(state,{tab:'Face',sub:'Precision'})
     ctx.notify('Applied '+doc.name)
   }
+  const downloadFace=()=>{
+    try{
+      const {head,look,name}=ctx.s
+      download(faceJSON(faceDocument(head,look,name)),slug(name)+'.face.json','application/json')
+    }catch(e){ctx.notify(e.message,true)}
+  }
   ctx.faceFiles=()=>{
     const {main,close}=modal('Face files')
     main.append(action('Import face','Open a .face or .face.json file on this character','FileUp',()=>{close();ctx.importAny()}))
@@ -183,7 +193,7 @@ export function bindDialogs(ctx){
       if(doc?.head)main.append(action(label,doc.name,'ScanFace',()=>{close();ctx.task('Applying face…',()=>ctx.importPrecision(doc))}))
     }
     main.append(action('Download face','Editable precision points, shape and color','Download',()=>{
-      close();download(faceJSON(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name)),slug(ctx.s.name)+'.face.json','application/json')
+      close();downloadFace()
     }))
     main.append(info('Face edits are saved with the character. Use Import to load a .face.json file.'))
   }
@@ -213,11 +223,20 @@ export function bindDialogs(ctx){
     },'Settings','secondary')
     const updateSize=()=>size.lastChild.textContent=ctx.resolution+' px'
     size.setAttribute('aria-label','Texture settings')
-    main.append(div('line atlas',span('','Texture size per tile'),size),assetTerms(ctx))
+    main.append(div('line atlas',span('','Texture size per tile'),size))
+    if(ctx.s.engine==='epic')main.append(div('line atlas game-bones',span('','Game bone names'),
+      select('Game bone names',Object.fromEntries(Object.entries(boneNames).map(([id,{label}])=>[id,label])),
+        preference('boneNames'),id=>setPref('boneNames',id))))
+    main.append(assetTerms(ctx))
     save('Editable project','Humanoit file with local assets','FileBox',()=>ctx.downloadProject())
+    if(ctx.s.engine==='epic')save('Community character','Preset file to propose for the Humanoit library','Upload',async()=>{
+      const [{sharePreset},{thumbnail}]=await Promise.all([import('./community-share.js'),import('./photo.js')])
+      const data=ctx.snapshot(true)
+      sharePreset(ctx,'characters',{name:data.name.slice(0,64),data,thumb:await ctx.motion.still(()=>thumbnail(ctx))})
+    })
     save('Rigged model','GLB with current pose and visible wardrobe','PersonStanding',send('glb'))
     if(ctx.s.engine==='epic'){
-      save('Game-ready GLB','Neutral A-pose · 52 Mixamo bones · 51 facial shapes','Waypoints',send('game'))
+      save('Game-ready GLB','Neutral A-pose · 52 bones · 51 facial shapes','Waypoints',send('game'))
       if(isRigged(ctx.s))save('Animation rig','Neutral GLB with the clips selected in Pose → Rigging','Bone',send('animation'))
       else save('Build animation rig','Join the body and face in Pose → Rigging','Bone',()=>ctx.switchTab('Pose',true,'Rigging'))
     }
@@ -243,11 +262,11 @@ export function bindDialogs(ctx){
       main.append(titleRow('Textures'))
       save('Material maps','PNG maps for face and body · UV tiles 1001 and 1002','Layers',send('maps'))
       save('Face textures','Base color, normal, roughness, cavity and occlusion','ScanFace',send('faceMaps'))
+      if(ctx.s.look.faceFidelity===true&&ctx.s.look.fiberOutput!=='none')
+        save('Facial hair curves','Alembic strands and skin bindings in the current pose · ZIP','Waypoints',send('faceCurves'))
     }
     main.append(titleRow('Reference'))
-    if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',()=>{
-      download(faceJSON(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name)),slug(ctx.s.name)+'.face.json','application/json')
-    })
+    if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',downloadFace)
     save('Measurements','CSV with active pins, targets, fits and slider bounds','FileSpreadsheet',send('csv'))
     save('Viewport image','PNG of the current camera view','Camera',()=>ctx.capture())
     main.append(info('Use the editable project to keep the full rig, imported sources and wardrobe settings.'))

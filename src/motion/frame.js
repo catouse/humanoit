@@ -9,13 +9,30 @@ import {seatedSolver,seatedExpression} from './sitting.js'
 import {softBodyMotion} from '../epic/soft-body.js'
 import {createPoser} from '../posing/index.js'
 import {normals} from '../math/mesh.js'
+import {localNormals} from '../extremities/local-normals.js'
+import {HEAD} from '../head/archive.js'
 import {facePlayer} from './face-player.js'
+import {faceSample,performanceSettings} from '../head/performance.js'
 import {digitControls} from '../extremities/controls.js'
+import {applyLowerLeg,finishKnees} from '../extremities/lower-leg.js'
 import {createRetargeter} from './retarget.js'
+
+// facePlayer only writes the HEAD prefix. Include the welded seam and all
+// its incident faces in the original order. Share only the topology and
+// synchronous scratch work, never the actor's normals.
+const facePatches=new WeakMap()
+function faceNormals(positions,triangles,shades){
+  let patch=facePatches.get(triangles)
+  if(!patch){
+    patch=localNormals(positions.length/3,triangles,[Array.from({length:HEAD},(_,i)=>({i}))])
+    facePatches.set(triangles,patch)
+  }
+  patch(positions,shades,shades)
+}
 
 export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter}={}){
   const bodyMoves=!!clip.body&&bodyTrack
-  const face=!clip.footTest&&(!clip.external||clip.face)&&faceTrack&&facePlayer(body,model,s.head,bodyMoves)
+  const face=!clip.footTest&&(!clip.external||clip.face)&&faceTrack&&facePlayer(body,model,performanceSettings(s),bodyMoves)
   const sample=clip.sampler({rig:body})
   const expression=clip.seated&&face&&seatedExpression(body.head.rawControls)
   const rig=bodyMoves?createPoser({...body,...model.skin,poseSkin:null}):null
@@ -25,13 +42,15 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
     (bodyMoves&&clip.footTest&&footTestSolver(body,model,s,rig,clip))
   const d=new Float64Array(body.jointNames.length*9)
   const shades=new Float32Array(model.positions.length)
-  let frame,at
+  let frame,at,hasFace,faceTopology
   const relax=bodyMoves&&!capture&&!captureLocal&&airToes(body,model,s.digits)
   const physics=bodyMoves?softBodyMotion(body,model.rest):null
   function pose(time,seek=false){
     const keys=sample(time)
-    if(expression)expression(keys.raw,time,clip.length)
-    const surface=face&&face(keys.raw)
+    const raw=face&&faceSample(keys?.raw,model.head.raw)
+    if(expression&&raw)expression(raw,time,clip.length)
+    const surface=raw&&face(raw,0)
+    hasFace=!!surface
     let current
     if(bodyMoves){
       d.fill(0)
@@ -41,11 +60,28 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       const options={channels:d,clearance:false,ground,captureLocal,correctives:s.correctives,detail:s.custom?s.detail:null}
       const result=capture?capture(keys,rest,d,options):rig(rest,'a',options)
       physics?.apply(result,time,seek)
+      // Optional, normalised contact cues, one per foot, separate from
+      // support. Do not retain a cue on a reused poser buffer.
       current={...model,...result,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
+      if(keys.footImpacts)current.footImpacts=keys.footImpacts
+      // Face playback can replace the head buffers every sample. The lower
+      // leg fit belongs to the identity, not the current expression.
+      const calfMotion=applyLowerLeg(body,model.rest,current,s.digits,result.footLoads,
+        result.footPressure,{time,previous:seek?null:frame?.calfMotion,replay:!seek&&time===at,settings:s.dynamics})
+      if(calfMotion)current.calfMotion=calfMotion
+      capture?.contact?.(current)
+      current.kneeFold=finishKnees(body,model.rest,current,s.digits)
       if(keys.stance!=null)current.stance=keys.stance
       if(keys.pupil!=null)current.pupil=keys.pupil
     }else current=surface?{...model,...surface}:model
-    if(current!==model)current.normals=normals(current.positions,body.triangles,shades)
+    if(current!==model){
+      const faceOnly=!bodyMoves&&s.look?.faceFidelity===true&&current.positions instanceof Float32Array&&shades.length>3*HEAD
+      if(faceOnly&&faceTopology===body.triangles)faceNormals(current.positions,body.triangles,shades)
+      else normals(current.positions,body.triangles,shades)
+      current.normals=shades
+      if(faceOnly)current.facePlayback=true
+      faceTopology=faceOnly?body.triangles:null
+    }
     if(relax)current=relax(current,true)
     at=time;frame=current
     return frame
@@ -61,7 +97,8 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       project.angles={};project.translations={};project.poseOffsets={}
       // External sequences include root height. Grounding a retained jump
       // a second time would move the entire skeleton down to the floor.
-      if(!ground||capture)project.keepRootHeight=true
+      // Sitting on the heels never writes one, so let the editor ground it.
+      if((!ground||capture)&&!frame.kneel)project.keepRootHeight=true
       else delete project.keepRootHeight
       // Retain the editable toe sliders and base pose. Subtract their
       // contribution once so a retained pose never bends the toes twice.
@@ -90,7 +127,7 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       if(frame.airToePose)keepAirToes(project,frame.airToePose)
       project.pose=seated?'sitting':'a';project.amount=100
     }
-    if(face){
+    if(hasFace){
       const raw={}
       for(const [i,name] of body.head.rawControls.entries())if(frame.head.raw[i]!==0)raw[name]=frame.head.raw[i]
       project.head.expression={};project.head.rawExpression=raw

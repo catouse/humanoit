@@ -20,10 +20,10 @@ export const commands={
   humanoit_design_hair:{
     description:'Propose a new editable cut from a design, no project edit. Read humanoit://hair first. Use scalp-relative mm from approved portraits. For photo paths from reference-hair.py use family reference with explicit locks. Returns a single-use proposal, lock names and estimated signed edge errors before settling. No row means unmeasured. After settling check both edges on each side for extra bends. Use cheek for face clearance. Requires project access.',
     inputSchema:z.strictObject({design:designSchema}),
-    outputSchema:z.strictObject({proposal:token,groups,front:fit,profile:fit,warnings:z.array(z.string()),curls:z.strictObject({changed:z.int(),limited:z.int()}),researchOnly:z.literal(true)}),readOnly:true
+    outputSchema:z.strictObject({proposal:token,groups,front:fit,profile:fit,warnings:z.array(z.string()),curls:z.strictObject({changed:z.int(),limited:z.int()}),researchOnly:z.boolean()}),readOnly:true
   },
   humanoit_apply_hair_design:{
-    description:'Replace active hair using the last proposal, preserving headwear. Checkpoint first. Research-only strand terms. Undoable. Capture both views after settling. Requires project access.',
+    description:'Replace active hair using the last proposal, preserving headwear. Checkpoint first. The cut carries no research-only terms. Undoable. Capture both views after settling. Requires project access.',
     inputSchema:z.strictObject({proposal:token}),outputSchema:applied
   },
   humanoit_fit_hair_groups:{

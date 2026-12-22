@@ -138,6 +138,7 @@ export function openPreview(body,model,items,client,info,first,prepareOrder){
     frame.joints.set(sample.joints)
     frame.rotations.set(sample.rotations)
     frame.dynamics.loads=loads
+    frame.calfMotion=sample.calfMotion
     if(sample.feet){
       const {contact,digits}=sample.feet
       footPressure??=new Float32Array(body.anchor.length/3)

@@ -1,3 +1,4 @@
+import {garmentInfo} from '../studio/garment-meshes.js'
 import {prepareLibrary} from './library-prepare.js'
 import {garmentTests} from './garment-tests.js'
 import {confirmResetTests} from './reset-dialog.js'
@@ -153,7 +154,7 @@ export function clothingWorkspace(ctx){
     }catch(e){
       if(job.controller.signal.aborted||e.name==='AbortError')return {status:'cancelled'}
       ctx.notify(e.message||'Could not bake this garment.',true)
-      return {status:'error'}
+      return {status:'error',reason:e.message}
     }finally{
       request?.signal.removeEventListener('abort',abort)
       if(bake===job){
@@ -383,7 +384,7 @@ export function clothingWorkspace(ctx){
         continue
       }
       instance.group.visible=true
-      instance.group.userData.ultrahumanGarment={id:item.id,type:item.type,name:item.name}
+      instance.group.userData.ultrahumanGarment=garmentInfo(item)
       instance.update(frame,item,dt,!publication&&editing()&&overlay!=='none'?overlay:'',layers,
         !publication&&item.pattern&&item.id===highlight?.id?highlight.region:null,
         item.type==='skirt'||item.type==='dress'?bands:null)

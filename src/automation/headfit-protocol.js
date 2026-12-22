@@ -46,7 +46,8 @@ export const orbitSummary=z.strictObject({
 })
 const orbit=orbitSummary.extend({angles:z.array(angle).length(42)})
 const image=z.strictObject({mimeType:z.literal('image/png'),data:z.string().min(1).max(8*1024*1024)})
-const marks=z.array(z.tuple([pixel,pixel])).length(7)
+// Seven alignment marks, then six optional mouth and nose marks in order.
+const marks=z.array(z.tuple([pixel,pixel])).refine(a=>a.length===7||a.length===13,'Use seven marks, or thirteen with the mouth and nose')
 const fitId=z.uuidv4(),overviewId=z.uuidv4()
 export const commands={
   humanoit_head_overview:{
@@ -58,7 +59,7 @@ export const commands={
     })
   },
   humanoit_fit_head:{
-    description:'Preview editable head changes. guardMotion attempts a bounded eye rollback, refine adds up to 64 safe precision points. Both default off. On a verified bald scan use intensive:true for guarded multi-scale refinement up to 256 total, held-out triangle centres and masked 1 mm volume overlap. Intensive also returns a 42-view depth map, visible surface distances both ways, contour gaps, normal and curvature errors and section deltas. Requires captures for intensive. Inspect open rays, validity, skull and lips separately. Every candidate is checked across 101 blink steps and 16 other poses. A null fitId means no safe change. Supply seven [x,y] pixel pairs from the latest head overview, origin top left. Mark four eye corners from screen left to right, nose tip, nose base and front of chin. Compare reserved surface distances in mm by region, including regressions. Keep fitBite off unless jaw and dental changes are intended. Requires control and project files.',
+    description:'Preview editable head changes. guardMotion attempts a bounded eye rollback, refine adds up to 64 safe precision points. Both default off. On a verified bald scan use intensive:true for guarded multi-scale refinement up to 256 total, held-out triangle centres and masked 1 mm volume overlap. Intensive also returns a 42-view depth map, visible surface distances both ways, contour gaps, normal and curvature errors and section deltas. Requires captures for intensive. Inspect open rays, validity, skull and lips separately. Every candidate is checked across 101 blink steps and 16 other poses. A null fitId means no safe change. Supply seven [x,y] pixel pairs from the latest head overview, origin top left. Mark four eye corners from screen left to right, nose tip, nose base and front of chin. For a bald scan append six more pairs: left and right mouth corners, left and right nose edges, centers of the upper and lower lip borders. Compare reserved surface distances in mm by region, including regressions. Keep fitBite off unless jaw and dental changes are intended. Requires control and project files.',
     inputSchema:z.strictObject({
       overviewId,marks,fitBite:z.boolean().default(false),
       guardMotion:z.boolean().default(false),refine:z.boolean().default(false),intensive:z.boolean().optional()
