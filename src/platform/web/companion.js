@@ -15,8 +15,8 @@ const features={
   garment:['Garment baking','Companion tests your GPU and CPU to find a working garment solver on this computer.'],
   voice:['Voice baking','Companion animates your character from audio using your local MetaHuman speech models.'],
   wizard:['New Human','Generating images sends references to Google. Optional scans send approved views to Tripo. Both can incur charges.'],
-  keys:['Provider settings','Companion stores your API keys on this computer. Generating with Google or Tripo can incur charges.'],
-  hair:['Hair generation','SAFE-Hair processes portraits on this computer. Generating a portrait with Nano Banana sends your prompt and any reference image to Google and may incur charges.'],
+  keys:['Provider settings','Companion stores your API keys on this computer. Generating with Google, Meshy or Tripo can incur charges.'],
+  hair:['Hair generation','SAFE-Hair processes portraits on this computer. Nano Banana sends your prompt and any reference image to Google. Meshy sends the selected image to Meshy. These services can incur charges.'],
   lips:['Lip texture generation','Companion uses your local settings. Generating a texture sends the chart to Google and can incur charges.'],
   mcp:['AI assistant (MCP)','Companion includes the local MCP server and its guide. You choose which assistant can control this tab.']
 }

@@ -6,7 +6,7 @@ import {enclosedVolume} from './calf-layers.js'
 
 const vec=()=>new Vector3(),tau=2*Math.PI
 const sides=16
-const directions=Array.from({length:sides},(_,i)=>[Math.cos(i*tau/sides),Math.sin(i*tau/sides)])
+const directions=Array.from({length:sides},(_,i)=>({x:Math.cos(i*tau/sides),z:Math.sin(i*tau/sides)}))
 
 // The signed-volume constraint is meaningful only with paired, opposed
 // edges. An incomplete import should retain its original point fit.
@@ -92,8 +92,13 @@ function slips(link,rows,bindings,size){
   return [main,...fan]
 }
 
-function station(row,i){
-  return {i,...row,at:vec(),guide:vec(),target:vec(),axis:vec(),x:vec(),z:vec(),
+// Reserve the optional junction, endpoint and routing fields here. This
+// keeps the same ring layout in the inner loops, even on a branching path.
+function station({u,samples,digit},i){
+  return {i,u,samples,digit,
+    cap:undefined,web:undefined,slip:undefined,plateau:undefined,first:undefined,slits:undefined,
+    floor:null,roof:undefined,level:0,
+    at:vec(),guide:vec(),target:vec(),axis:vec(),x:vec(),z:vec(),
     shift:vec(),move:vec(),rest:vec(),radius:0,limit:0,
     rays:directions.map(vec),r:new Float64Array(sides),caps:new Float64Array(sides),goal:new Float64Array(sides),free:new Float64Array(sides)}
 }
@@ -110,7 +115,7 @@ function skin(rings,indices,uv,first,last){
   for(let j=0;j<n;j++){
     const node=rings[j]
     node.offset=uv.length/2
-    for(const [x] of directions)uv.push(.5+.46*x,node.v)
+    for(const {x} of directions)uv.push(.5+.46*x,node.v)
     if(j)bridge(indices,rings[j-1].offset,node.offset)
   }
   for(const t of [0,n-1]){
@@ -130,7 +135,7 @@ function skin(rings,indices,uv,first,last){
 // Each inner edge is shared with the corresponding digital sleeve.
 function branch(paths,indices,uv){
   const root=paths[0].at(-1)
-  const ring=directions.map(([x,y])=>new Vector2(x,y))
+  const ring=directions.map(({x,z})=>new Vector2(x,z))
   const centers=[-.69,-.21,.21,.69]
   const holes=centers.map((x,j)=>directions.map((_,k)=>{
     const a=tau*k/sides+.04
@@ -216,7 +221,8 @@ function shape(node){
 
 export function smoothPath(path,source,dest,n,fixed=false){
   for(let i=0;i<n;i++){
-    for(const [j,node] of path.entries()){
+    for(let j=0;j<path.length;j++){
+      const node=path[j]
       const a=path[Math.max(j-1,0)],b=path[Math.min(j+1,path.length-1)]
       node[dest].copy(node[source]).multiplyScalar(.5).addScaledVector(a[source],.25).addScaledVector(b[source],.25)
     }
@@ -224,7 +230,23 @@ export function smoothPath(path,source,dest,n,fixed=false){
   }
 }
 
-function orient(path,length){
+// A sharp bend can take an outlet behind the common rim.
+// Tilt the preview plane towards the fan, by up to about 25 degrees.
+function tiltRim({at,axis,bundle}){
+  const paths=bundle.paths,floor=.0003
+  d.setScalar(0)
+  for(let i=1;i<paths.length;i++)d.add(paths[i][0].at).sub(at)
+  d.addScaledVector(axis,-d.dot(axis))
+  let t=0
+  for(let i=1;i<paths.length;i++){
+    q.subVectors(paths[i][0].at,at)
+    const h=q.dot(axis),s=q.dot(d)
+    if(h<floor&&s>0)t=Math.max(t,(floor-h)/s)
+  }
+  if(t)axis.addScaledVector(d,Math.min(t,.47/d.length())).normalize()
+}
+
+function orient(path,length,preview=false){
   const end=path.length-1
   for(let j=end;j>=0;j--){
     const {at,axis,x,z}=path[j]
@@ -235,6 +257,7 @@ function orient(path,length){
     if(!axis.lengthSq())axis.set(0,-1,0)
     axis.lerp(p.set(0,-1,0),w).normalize()
     if(!axis.lengthSq())axis.set(0,-1,0)
+    if(preview&&path[j].web)tiltRim(path[j])
     x.set(1,0,0).addScaledVector(axis,-axis.x).normalize()
     if(x.lengthSq()<.5)x.set(0,0,1).cross(axis).normalize()
     // A projected lateral vector flips where the tendon turns back over
@@ -246,7 +269,7 @@ function orient(path,length){
     }
     z.crossVectors(axis,x)
     for(let i=0;i<sides;i++){
-      const [r,s]=directions[i]
+      const {x:r,z:s}=directions[i]
       path[j].rays[i].copy(x).multiplyScalar(r).addScaledVector(z,s)
     }
   }
@@ -296,13 +319,13 @@ export function radii(bundles,length){
     for(const n of nodes){
       const {xx:a,xz:b,zz:c}=n
       for(let i=0;i<sides;i++){
-        const [x,z]=directions[i]
+        const {x,z}=directions[i]
         n.r[i]=n.scale*Math.sqrt((a*c-b*b)/(c*x*x-2*b*x*z+a*z*z))
       }
       if(n.web){
         const a=n.r[0],c=n.r[sides/4]
         for(let k=0;k<sides;k++){
-          const [x,z]=directions[k]
+          const {x,z}=directions[k]
           n.rays[k].copy(n.x).multiplyScalar(a*x).addScaledVector(n.z,c*z)
           n.r[k]=n.rays[k].length()
           n.rays[k].normalize()
@@ -378,6 +401,14 @@ function unfold(path,positions){
   }
 }
 
+// Restore the same five section values on every preview, without
+// enumerating an object for every station on the path.
+function copyProfile(to,from){
+  to.xx=from.xx;to.zz=from.zz;to.xz=from.xz
+  to.scale=from.scale;to.limit=from.limit
+  return to
+}
+
 // Carry one material point per section at playback rate instead of
 // reposing all the registered triangles. Use the same skin witnesses,
 // phalanx anchors and knee turn as the dense guides.
@@ -391,7 +422,7 @@ export function bindPreview(bundles,basis,register){
       n.at.toArray(local,3*i)
       p.copy(basis.ankle).addScaledVector(basis.out,x).addScaledVector(basis.up,y).addScaledVector(basis.front,z).toArray(bind,3*i)
       n.seated=n.at.clone()
-      n.profile={xx:n.xx,zz:n.zz,xz:n.xz,scale:n.scale,limit:n.limit}
+      n.profile=copyProfile({},n)
     }
     register(b.guide)
     // A skin witness can shift even the neutral guide. Apply its change
@@ -407,7 +438,8 @@ export function preview(bundles,world,pose){
     pose(b.guide)
     project(world,part.positions,local)
     b.pressure=b.bias
-    for(const [i,n] of b.nodes.entries()){
+    for(let i=0;i<b.nodes.length;i++){
+      const n=b.nodes[i]
       n.move.fromArray(local,3*i).sub(n.origin)
       if(n.plateau)n.move.multiplyScalar(1-plateauWeight(-n.u/world.length))
     }
@@ -416,15 +448,15 @@ export function preview(bundles,world,pose){
       smoothPath(path,'move','shift',5,true)
       for(const n of path)n.at.addVectors(n.seated,n.move)
       if(b.id==='plantaris')turn(path,world.length,true)
-      orient(path,world.length)
     }
+    for(const path of b.paths)orient(path,world.length,true)
     for(const n of b.nodes){
-      Object.assign(n,n.profile)
+      copyProfile(n,n.profile)
       n.goal.set(n.reference)
       n.r.set(n.reference)
       // The digital junction is an ellipse, not a circular ring.
       if(n.web)for(let k=0;k<sides;k++){
-        const [x,z]=directions[k]
+        const {x,z}=directions[k]
         n.rays[k].copy(n.x).multiplyScalar(n.r[0]*x).addScaledVector(n.z,n.r[sides/4]*z).normalize()
       }
     }

@@ -71,7 +71,10 @@ test('joint tracks and sparse facial expressions survive a binary glTF round tri
   const {json}=chunks(glb)
   const primitive=json.meshes[0].primitives[0]
   assert.equal(primitive.targets.length,2)
-  assert.equal(json.accessors[primitive.targets[1].POSITION].sparse.count,1)
+  const {count,indices}=json.accessors[primitive.targets[1].POSITION].sparse
+  assert.equal(count,1)
+  // Godot reports an error for the shape when this view is padded to four bytes.
+  assert.equal(json.bufferViews[indices.bufferView].byteLength,2)
   assert.equal(json.accessors[primitive.attributes.COLOR_0].type,'VEC4')
   assert.ok(json.nodes.some(node=>node.extras?.faceHair?.layers?.[0]?.representation==='ribbons'))
   const {scene,animations}=await new GLTFLoader().parseAsync(glb.buffer,'')

@@ -169,7 +169,7 @@ export function bindDialogs(ctx){
       close()
       if(key!==ctx.s.engine)ctx.task('Preparing model…',()=>ctx.replace(stateFor(undefined,key),{newProject:true,tab:'Body',sub:'Params'}))
     }))
-    main.append(info('Changing engines opens a new project. Undo to return to this one.'))
+    main.append(info('Changing engines opens a new project. Select this project’s tab to return.'))
   }
   ctx.importPrecision=async json=>{
     if(ctx.s.engine!=='epic')throw Error('Open a MetaHuman body first.')
@@ -279,6 +279,7 @@ export function bindDialogs(ctx){
     if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',downloadFace)
     save('Measurements','CSV with active pins, targets, fits and slider bounds','FileSpreadsheet',send('csv'))
     save('Viewport image','PNG of the current camera view','Camera',()=>ctx.capture())
+    save('Character sheet','PNG with front, three-quarter, left and back views at one scale','Columns2',()=>ctx.characterSheet())
     main.append(info('Use the editable project to keep the full rig, imported sources and wardrobe settings.'))
   }
   ctx.events=()=>{

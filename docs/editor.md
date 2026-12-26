@@ -228,6 +228,7 @@ Use **Save As** to choose a project folder and keep an editable copy before buil
 - **A character for a game engine** — Choose **Export → Game-ready GLB**, then follow the [material setup guide](game-engines.md) for eyes, skin and hair.
 - **A model without textures** — Set **GLB textures** to **None · Geometry only** in the Export dialog before you choose a GLB. For a statue, choose **Closed shell** for game hair and **Solid** for brows and lashes, then export a **Game-ready GLB**. See [geometry only](game-engines.md#geometry-only).
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
+- **A character sheet** — Choose **Export → Character sheet** for one PNG with the front, three-quarter, left and back at the same scale. It uses the current pose, outfit and shading, and the PNG size and transparency from Settings. Without a set size it is 3840 px on its longest side.
 
 An editable project can include local assets. Review the [component terms](../LICENSES.md) before sharing one.
 

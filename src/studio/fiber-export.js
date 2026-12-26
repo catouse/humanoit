@@ -219,7 +219,13 @@ function sparseTarget(writer,data){
     }
     i++
   }
-  const view=(array,size,type)=>writer.processBufferView(new BufferAttribute(array,size),type,0,n).id
+  // The writer pads a view to four bytes. Godot 4.7 reports an error for a sparse shape whose view is
+  // longer than its entries.
+  const view=(array,size,type)=>{
+    const {id}=writer.processBufferView(new BufferAttribute(array,size),type,0,n)
+    writer.json.bufferViews[id].byteLength=array.byteLength
+    return id
+  }
   const componentType=wide?5125:5123
   const sparse={count:n,indices:{bufferView:view(ids,1,componentType),componentType},values:{bufferView:view(values,3,5126)}}
   return writer.json.accessors.push({count,type:'VEC3',componentType:5126,min,max,sparse})-1

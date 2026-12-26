@@ -550,6 +550,10 @@ const ctx={
     })
   },
   capture(){return ctx.task('Capturing…',async()=>download(await capture(ctx),slug(ctx.s.name)+'.png','image/png',{covered:false}))},
+  characterSheet(){return ctx.task('Drawing character sheet…',async()=>{
+    const {characterSheet}=await import('./character-sheet.js')
+    download(await characterSheet(ctx),slug(ctx.s.name)+'-sheet.png','image/png',{covered:false})
+  })},
   compare(id){
     if(id&&ctx.dom.references.active)ctx.dom.references.close()
     return ctx.task(id?'Opening comparison…':'Closing comparison…',async()=>{

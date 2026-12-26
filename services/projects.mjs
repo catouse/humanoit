@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto'
 import {constants} from 'node:fs'
 import {link,lstat,mkdir,open,readdir,rename,unlink,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {setTimeout as wait} from 'node:timers/promises'
 import {humanoitPaths} from './humanoit-home.mjs'
 import {unzipSync} from 'fflate'
 
@@ -136,9 +137,18 @@ async function save(dir,file,expected,bytes,revisions){
       const lock=join(dir,'.'+digest(file.normalize().toLowerCase())+'.lock')
       const lease=await open(lock,'wx',0o600)
       try{
-        const s=await lstat(dest,{bigint:true}).catch(e=>{if(e.code==='ENOENT')throw conflict();throw e})
-        await revisions.check(file,s,expected)
-        await rename(tmp,dest)
+        for(let tries=0;;tries++){
+          const s=await lstat(dest,{bigint:true}).catch(e=>{if(e.code==='ENOENT')throw conflict();throw e})
+          await revisions.check(file,s,expected)
+          try{await rename(tmp,dest);break}
+          catch(e){
+            // Windows cannot replace a file while a virus scanner, a backup
+            // or the project list has it open. Wait up to a second, and
+            // check the version again before each try.
+            if(process.platform!=='win32'||tries===20||!['EPERM','EACCES','EBUSY'].includes(e.code))throw e
+            await wait(50)
+          }
+        }
         return await result()
       }finally{await lease.close();await unlink(lock)}
     }else{

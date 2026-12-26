@@ -183,14 +183,18 @@ test('a staggered landing accepts a reachable pressure centre rather than altern
   for(const cell of soles[0].patches)cell.z+=.16
   soles[1].floor=.006
   for(const cell of soles[1].patches){cell.z-=.16;cell.y=soles[1].floor}
+  const reflected=structuredClone(soles).reverse()
+  for(const sole of reflected)for(const p of sole.patches)p.x=-p.x
   const body=bodyMomentum(rig().sample(),0,{})
   // Prescribe a feasible compression and reconstruct its force and
   // moment directly. The inverse must recover both despite the height step.
   for(const slope of [-.031,-.03,-.029]){
     let force=0,x=0,z=0
-    for(const {patches} of soles)for(const p of patches){
+    const expected=[[],[]]
+    for(const [side,{patches}] of soles.entries())for(const p of patches){
       const mm=1000*Math.max(0,.008+slope*(p.z-.075)-p.y)
       const f=2.35*p.k*mm**1.5*(1+(mm/(p.id<4?9:p.id<7?6:5))**4)
+      expected[side].push(f)
       force+=f;x+=p.x*f;z+=p.z*f
     }
     body.force=[0,force,0]
@@ -199,10 +203,29 @@ test('a staggered landing accepts a reachable pressure centre rather than altern
     near(applied.force[1],force)
     near(cop[0],x/force,.000002);near(cop[2],z/force,.000002)
     assert.ok(Math.hypot(...residual.moment)<.000002*force)
-    for(const pads of contacts){
+    body.moment[2]=-x-body.centre[0]*force
+    const swapped=groundSupport(body,reflected,[1,1],.6).contacts.reverse()
+    for(const [side,pads] of contacts.entries()){
       assert.ok(pads.some(p=>p.normal>0))
-      for(const p of pads)assert.ok(p.normal>=0)
+      for(const [i,p] of pads.entries()){
+        assert.ok(p.normal>=0)
+        near(p.normal,expected[side][i],force*1e-5)
+        near(swapped[side][i].normal,expected[side][i],force*1e-5)
+      }
     }
+  }
+})
+
+test('an unreachable forward target uses the available tilt on both feet',()=>{
+  const body=bodyMomentum(rig().sample(),0,{})
+  body.force=[0,700,0]
+  body.moment=[-700,0,0]
+  for(const pads of groundSupport(body,feet(),[1,1],.6).contacts){
+    near(pads.reduce((s,p)=>s+p.normal,0),350,.007)
+    // Both forefoot rows carry load. At the slope limit their 50 mm
+    // spacing gives 2.75 mm of differential compression.
+    assert.ok(pads[4].normal>0)
+    near(pads[6].sink-pads[4].sink,.055*.05)
   }
 })
 

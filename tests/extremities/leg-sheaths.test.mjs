@@ -40,6 +40,7 @@ function fixture(parts,side,register){
     for(let k=0;k<part.positions.length;k+=3)part.positions[k]*=-1
     part.indices.reverse()
   }
+  for(const link of links)link.bind=link.part.positions.slice()
   const update=bindSheaths(links,space,skin.positions,skin.indices,register)
   return {skin,space,update,parts:links.map(t=>t.shell?.output??t.part)}
 }
@@ -179,13 +180,40 @@ test('a common trunk with four distal guides has four distinct outlets on a sing
   const stem=tube('extensorDigitorum',paths)
   // Partial imports must not quietly merge four tips into one rod.
   assert.equal(fixture([stem,...tips.slice(1)],1).update,undefined)
-  const {parts:[p]}=fixture([stem,...tips],1)
+  const {parts:[p],space,skin,update}=fixture([stem,...tips],1,link=>link.part.positions.set(link.bind))
   solid(p)
   assert.ok(!overlaps(p,p))
   const xs=[]
   for(let i=0;i<p.positions.length;i+=3)if(p.positions[i+2]>.14)xs.push(p.positions[i])
   xs.sort((a,b)=>a-b)
   assert.equal(xs.filter((x,i)=>!i||x-xs[i-1]>.003).length,4)
+
+  // Turn the distal guides about a hinge across the fork. The outlets
+  // can fold back through the rim even when their rings do not overlap.
+  function point(angle){
+    update.live(space,skin.positions,link=>{
+      const p=link.part.positions
+      p.set(link.bind)
+      for(let i=0;i<p.length;i+=3){
+        const z=p[i+2]-.026
+        const arm=z*Math.max(0,Math.min(1,.5+z/.008))
+        p[i+1]-=arm*Math.sin(angle)
+        p[i+2]+=arm*(Math.cos(angle)-1)
+      }
+    },()=>{})
+  }
+  point(0)
+  const neutral=p.positions.slice()
+  point(1.8)
+  assert.notDeepEqual(p.positions,neutral)
+  solid(p)
+  assert.ok(!overlaps(p,p))
+  let steps=0
+  while(!update.settle())assert.ok(++steps<24)
+  solid(p)
+  assert.ok(!overlaps(p,p))
+  point(0)
+  assert.deepEqual(p.positions,neutral)
 })
 
 test('a narrow curved strip must not invert its inside diagonal just to meet a volume target',()=>{

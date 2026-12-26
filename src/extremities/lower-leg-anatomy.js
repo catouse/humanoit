@@ -101,8 +101,10 @@ function structure([kind,label,key,rows,peak=peaks[key]],levels,sign,layout,reso
 // rest-pose ellipse does not approximate the skin well.
 export function coverField(body,levels,index){
   const {triangles,anchor}=body,sign=index?-1:1,faces=[],v=new Vector3()
-  const rays=Array.from({length:48},(_,i)=>[Math.cos(i*tau/48),Math.sin(i*tau/48)])
-  for(const row of levels.values())row.cover=new Float32Array(rays.length)
+  const count=48,quarter=count/4
+  const cos=Array.from({length:count},(_,i)=>Math.cos(i*tau/count))
+  const sin=Array.from({length:count},(_,i)=>Math.sin(i*tau/count))
+  for(const row of levels.values())row.cover=new Float32Array(count)
   for(let i=0;i<triangles.length;i+=3){
     const k=3*triangles[i]
     if(sign*anchor[k]>0&&anchor[k+1]<.6)faces.push(k,3*triangles[i+1],3*triangles[i+2])
@@ -127,11 +129,29 @@ export function coverField(body,levels,index){
         const w=(j-local[d+1])/(local[b+1]-local[d+1])
         const x=mix(local[a],local[c],u)-cx,z=mix(local[a+2],local[c+2],u)-cz
         const dx=mix(local[d],local[b],w)-cx-x,dz=mix(local[d+2],local[b+2],w)-cz-z
-        for(let r=0;r<rays.length;r++){
-          const vx=rays[r][0],vz=rays[r][1],den=vx*dz-vz*dx
+        // A segment contained in one half-plane cannot hit a ray in
+        // the opposite half. Keep the axes and fall back to the full
+        // fan for a radial cut or a range that wraps through angle zero.
+        const area=x*dz-z*dx
+        let first=0,last=count-1
+        if(Math.abs(area)>1e-12){
+          const eps=1e-10
+          const above=z>eps&&z+dz>eps,below=z< -eps&&z+dz< -eps
+          if(above)last=2*quarter
+          if(below)first=2*quarter
+          if(x< -eps&&x+dx< -eps){
+            first=Math.max(first,quarter)
+            last=Math.min(last,3*quarter)
+          }else if(x>eps&&x+dx>eps){
+            if(below)first=3*quarter
+            if(above)last=quarter
+          }
+        }
+        for(let r=first;r<=last;r++){
+          const vx=cos[r],vz=sin[r],den=vx*dz-vz*dx
           const f=(x*vz-z*vx)/den
           if(!(f>=0&&f<=1))continue
-          const hit=(x*dz-z*dx)/den
+          const hit=area/den
           if(hit>0&&hit<cover[r])cover[r]=hit
         }
       }

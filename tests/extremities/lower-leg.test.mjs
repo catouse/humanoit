@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Matrix4,Quaternion,Vector3,Vector4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {applyLowerLeg,beforeLegIK,finishKnees,lowerLeg,lowerLegDrive,motionLegInputs,movingCalfMask,shapeCalves} from '../../src/extremities/lower-leg.js'
-import {createLowerLegAnatomy} from '../../src/extremities/lower-leg-anatomy.js'
+import {coverField,createLowerLegAnatomy} from '../../src/extremities/lower-leg-anatomy.js'
 import {updateCalfRelief} from '../../src/extremities/calf-relief.js'
 import {encodePreview} from '../../src/motion/preview-encode.js'
 import {heelInsertion} from '../../src/extremities/leg-cover.js'
@@ -52,6 +52,26 @@ function fixture(rows=54){
   }
   return {body,rest,frame}
 }
+
+test('radial cover keeps the first cut in every quadrant, including the seam and the axes',()=>{
+  // Slice two nested octagons at y = 0.5. The short diagonal faces
+  // stay in one quadrant; the long faces straddle a cardinal ray.
+  const ring=[[2,1],[1,2],[-1,2],[-2,1],[-2,-1],[-1,-2],[1,-2],[2,-1]]
+  const anchor=[],triangles=[]
+  for(const radius of [1/16,1/8])for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],j=anchor.length/3,r=radius/2
+    anchor.push(.25+r*x,.5,r*z,.25+r*u,.5,r*v,.25,.507,0)
+    triangles.push(j,j+1,j+2)
+  }
+  const row={section:[.25,0]}
+  const solve=coverField({anchor,triangles},new Map([[50,row]]),0)
+  solve(anchor,{ankle:new Vector3(),up:new Vector3(0,1,0),out:new Vector3(1,0,0),front:new Vector3(0,0,1),length:1})
+  for(let i=0;i<48;i++){
+    const angle=i*Math.PI/24,x=Math.abs(Math.cos(angle)),z=Math.abs(Math.sin(angle))
+    const expected=1/16/Math.max(x,z,(x+z)/1.5)
+    assert.ok(Math.abs(row.cover[i]-expected)<1e-8,'ray '+i)
+  }
+})
 
 test('a force-driven probe loads both mirrored calves without crossing the skin or modifying a pose',()=>{
   const {body,rest}=fixture()

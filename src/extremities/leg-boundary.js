@@ -75,13 +75,23 @@ export function boundary(bindings,faces,skin,basis){
   let point,maxD
   const trim={
     intersectsBounds:b=>box.intersectsBox(b),
-    intersectsTriangle(t,i){
-      const c=cuts[owner[i]]
-      t.closestPointToPoint(point,hit)
-      const d=point.distanceToSquared(hit)
-      if(d>=maxD||d>=c.d)return
-      if(!(c.d<Infinity))used.push(c)
-      c.d=d;c.near.copy(hit);t.getNormal(c.normal)
+    // A leaf can mix solids. Its distance bounds the next hit on each
+    // one separately. Visit faces in tree order to keep shared-edge ties.
+    intersectsRange(offset,count,_inside,_depth,_node,leaf){
+      // Leave slack in squared metres for the float32 bounds.
+      const bound=leaf.clampPoint(point,hit).distanceToSquared(point)-1e-8
+      if(bound>maxD)return false
+      for(let j=offset;j<offset+count;j++){
+        const i=tree.resolveTriangleIndex(j),c=cuts[owner[i]]
+        if(bound>c.d)continue
+        const t=get(i)
+        t.closestPointToPoint(point,hit)
+        const d=point.distanceToSquared(hit)
+        if(!(d<maxD&&d<c.d))continue
+        if(!(c.d<Infinity))used.push(c)
+        c.d=d;c.near.copy(hit);t.getNormal(c.normal)
+      }
+      return false
     }
   }
   // Signed distance, once per nearby object. At a concave seam the

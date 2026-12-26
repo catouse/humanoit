@@ -3,7 +3,7 @@ import test from 'node:test'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createServer} from 'node:http'
-import {chmod,mkdtemp,readFile,readdir,rm,stat,symlink,utimes,writeFile} from 'node:fs/promises'
+import {chmod,mkdtemp,open,readFile,readdir,rm,stat,symlink,utimes,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {zipSync,strToU8} from 'fflate'
@@ -104,6 +104,34 @@ test('a stale tab, duplicate name or broken bundle cannot replace a project',asy
   assert.deepEqual(await readdir(dir),[file])
   await rm(join(dir,file))
   assert.equal((await save(file,first,latest.version)).status,409)
+})
+// Windows cannot replace a file that a virus scanner, a backup or the project list has open.
+test('a save waits for a project another program has open',async t=>{
+  const {dir,save}=await fixture(t)
+  const file='Busy.humanoit',next=bundle('second')
+  const {version}=await (await save(file,bundle('first'))).json()
+  const handle=await open(join(dir,file))
+  const saving=save(file,next,version)
+  await new Promise(resolve=>setTimeout(resolve,150))
+  await handle.close()
+  assert.equal((await saving).status,200)
+  assert.deepEqual(new Uint8Array(await readFile(join(dir,file))),next)
+  assert.deepEqual(await readdir(dir),[file])
+})
+test('an edit made while a save waits is not replaced',async t=>{
+  if(process.platform!=='win32')return t.skip('an open file can be replaced')
+  const {dir,save}=await fixture(t)
+  const file='Edited.humanoit',external=bundle('external')
+  const {version}=await (await save(file,bundle('first'))).json()
+  const handle=await open(join(dir,file),'r+')
+  const saving=save(file,bundle('second'),version)
+  await new Promise(resolve=>setTimeout(resolve,150))
+  await handle.truncate()
+  await handle.write(external)
+  await handle.close()
+  assert.equal((await saving).status,409)
+  assert.deepEqual(new Uint8Array(await readFile(join(dir,file))),external)
+  assert.deepEqual(await readdir(dir),[file])
 })
 test('workspace is local only and skips unrelated files, symlinks and invalid paths',async t=>{
   const {base,dir,save,get}=await fixture(t)
