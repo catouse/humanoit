@@ -153,7 +153,7 @@ export function mountCalfLab(host,data,translate=x=>x){
     note.textContent=t(press?'Dent is relative to the same solve without the probe. The dashed line is the legacy surface. Material properties are approximate.':
       drive?'One rotary coordinate and mechanical stops. The rest of the pose follows the heel-raise rig. No balance controller.':
       'Estimated sole pressure and load sharing, not a force plate. Each leg carries half of the selected weight.')
-    mesh.textContent=study.fit.volume.mesh.tetrahedra.length+' '+t('tetrahedra')+' · '+t('simulation, not a measurement')
+    mesh.textContent=study.fit.volume.mesh.cellCount+' '+t('tetrahedra')+' · '+t('simulation, not a measurement')
     scrub.value=tick
     clock.textContent=(tick/30).toFixed(2)+' '+t('s')
     view.paint(frame,settings)

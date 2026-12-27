@@ -1,3 +1,5 @@
+import {attachSoles} from '../../src/epic/soles.js'
+
 // A coarse synthetic body with named joints. It contains no character data.
 export function mannequin(){
   const jointNames=[],parents=[],joints=[],rotations=[],reg={}
@@ -47,5 +49,6 @@ export function mannequin(){
   const rest={positions,joints:Float32Array.from(joints),rotations:Float32Array.from(rotations),globals:new Float32Array(15),head:{raw:new Float32Array(263)}}
   const regions=Object.fromEntries(Object.entries(R_).map(([k,v])=>[k,Float32Array.from(v)]))
   const body={engine:'epic',jointNames,parents:Int16Array.from(parents),anchor:positions.slice(),triangles,...skin,regions,jointBase:rest.joints.slice(),jointRotation:rest.rotations.slice()}
+  attachSoles(body)
   return {body,rest,skin}
 }

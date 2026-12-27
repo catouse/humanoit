@@ -3,10 +3,11 @@ import {nativeTemplates} from '../character/components.js'
 // Package writers produce bytes in memory. The caller controls the local save,
 // download gate and filename. None of these paths writes to the installed pack.
 export async function writeDNA(root,kind,model,state,{includeMetadata=true}={}){
-  const {name,head}=state
+  const {name}=state
   if(kind==='face'){
     const {exportFaceDNA}=await import('../dna/face.js')
-    return exportFaceDNA(root,{head,name,includeMetadata})
+    const {fittedHead}=await import('../head/performance.js')
+    return exportFaceDNA(root,{head:fittedHead(state),name,includeMetadata})
   }
   if(kind!=='combined'&&kind!=='body')throw Error('Unknown character DNA layout.')
   const {exportBodyDNA}=await import('../dna/index.js')

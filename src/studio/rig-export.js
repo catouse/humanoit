@@ -1,3 +1,4 @@
+import {globalScale} from '../character/global-scale.js'
 import {portableDentition} from './enamel-export.js'
 import {portableEye} from '../portrait/cornea.js'
 import {performanceSettings} from '../head/performance.js'
@@ -244,6 +245,15 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],te
     return {out,garments,dispose}
   }catch(error){dispose();throw error}
 }
+// Transform the export group once, after binding. The skeleton and every
+// attachment inherit the same scale without changing the live scene.
+function scaleExport(out,state){
+  const scale=globalScale(state)
+  if(scale===1)return
+  out.scale.setScalar(scale)
+  out.updateMatrixWorld(true)
+}
+
 export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments,textures=true}={}){
   await stage.figure.surface.library.ready()
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
@@ -345,6 +355,7 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
         writeFiberMorphs(writer,mesh,definition)
       }
     }))
+    scaleExport(out,state)
     const bytes=new Uint8Array(await exporter.parseAsync(out,{binary:true,onlyVisible:true,trs:true,animations}))
     const orderTextures=stage.look?.faceFidelity===true
     if(!rig&&!orderTextures)return bytes
@@ -352,9 +363,11 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
     return compactGlb(bytes,{orderTextures,posed:!rig})
   }finally{dispose()}
 }
-export async function obj(stage,title){
+export async function obj(stage,title,state){
   const {OBJExporter}=await import('three/addons/exporters/OBJExporter.js')
   const {out,dispose}=prepare(stage,title,null,false)
-  try{return new OBJExporter().parse(out)}
-  finally{dispose()}
+  try{
+    scaleExport(out,state)
+    return new OBJExporter().parse(out)
+  }finally{dispose()}
 }

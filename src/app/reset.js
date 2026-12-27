@@ -55,7 +55,7 @@ export function restoreTab(s,base,tab,sub,head){
   if(tab==='Body'){
     // An automatic target can have the same numeric value as an artist pin.
     // Restore its provenance too, including the absence of estimates in older saves.
-    restoreKeys(s,base,['preset','scale','detail','targets','fitTargets','custom','clean','ranges','blend','layers','solved','parametric','bodyDelta','prior','sourceRaw'])
+    restoreKeys(s,base,['preset','scale','globalScale','detail','targets','fitTargets','custom','clean','ranges','blend','layers','solved','parametric','bodyDelta','prior','sourceRaw'])
     restoreKeys(s.attachments,base.attachments,['body'])
     restoreKeys(s.look,base.look,fabric)
   }

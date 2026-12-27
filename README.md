@@ -25,7 +25,7 @@ It would mean a lot to me!
 
 ### [☕ Buy me a coffee](https://humanoit.dev/donate)
 
-[Run locally](#run-locally) · [简体中文](docs/zh-CN.md) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
+[Run locally](#run-locally) · [Deutsch](docs/de.md) · [简体中文](docs/zh-CN.md) · [Türkçe](docs/tr.md) · [Bahasa Indonesia](docs/id.md) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
 
 </div>
 

@@ -6,10 +6,11 @@ import {createPalmContact} from './palm.js'
 import {airToes} from './air-toes.js'
 import {bindSupportAudit} from './support-audit.js'
 import {createPressure} from './pressure.js'
-import {plantarBinding} from '../extremities/foot-contact.js'
+import {bindSole,dynamicSoles,requireFootContact} from '../extremities/foot-contact.js'
+import {createPadContact} from './pad-contact.js'
 import {rollFingerPads} from './finger-roll.js'
 import {applyLowerLeg,beforeLegIK,finishKnees,movingCalfMask} from '../extremities/lower-leg.js'
-import {createPlantarField,motionPadInputs,padStrength} from './plantar.js'
+import {motionPadInputs,padStrength} from './plantar.js'
 
 export const defaults={palm:false,weight:100,lateral:0,forward:0,gravity:100,softness:100,joints:100,spread:100,
   calfVolume:false,elasticity:100,inertia:65,damping:70,friction:70,feet:100,legs:100,torso:100,arms:100,hands:100,self:true,cuffs:true}
@@ -34,6 +35,9 @@ const matrix=(q,p,t)=>new Matrix4().makeRotationFromQuaternion(q).setPosition(t.
  * Outputs last until the next step. Authored arrays are never overwritten.
  */
 export function createDynamics(body,model){
+  const pads=motionPadInputs(model.digits)
+  const dynamics=pads&&dynamicSoles(body,model.skin)
+  if(pads)requireFootContact(body,undefined,{dynamics,rest:model.plantarRest})
   const {jointNames:names,parents,anchor,triangles}=body
   const {offsets,jointIds,weights}=model.skin
   const ids=Object.fromEntries(names.map((n,i)=>[n,i]))
@@ -55,7 +59,6 @@ export function createDynamics(body,model){
       if(toe>=0)leg.pads[toe].push(i)
     }
   }
-  const pads=motionPadInputs(model.digits)
   if(pads)for(const [i,side] of ['left','right'].entries()){
     const l=legs[i],settings=pads[side]
     if(!settings.padResponse)continue
@@ -128,6 +131,7 @@ export function createDynamics(body,model){
     // Face playback replaces the skin buffer, not the posed skeleton.
     // Restore the manual sole before applying the new load in either case.
     if(pads&&source.joints===model.joints&&source.plantarRest){
+      if(source.plantarRest!==model.plantarRest)requireFootContact(body,undefined,{rest:source.plantarRest})
       // Use the same scratch as leg IK. Every vertex is read before
       // writing its own result, so no extra full-size buffer is needed.
       p.set(source.positions)
@@ -221,7 +225,8 @@ export function createDynamics(body,model){
         shift.y=Math.min(shift.y,c.y-h[i]-compressionDepth[i]*clamp(strength)+height-a.y)
       }
     }
-    const dt=history?time-history.t:0,continuous=dt>0&&dt<=.12
+    const elapsed=history?time-history.t:0,continuous=elapsed>0&&elapsed<=.12
+    const dt=continuous?elapsed:0
     const next={t:time,hip,vel:vec(),offset:vec(),speed:vec(),feet:[]}
     if(tools.supportAudit){
       audit??=bindSupportAudit(body,model.rest)??false
@@ -387,12 +392,12 @@ export function createDynamics(body,model){
       }
       if(leg.settings){
         // Garment-only contact and captured clips bypass this solver.
-        if(!leg.field){
-          const {groups,freedom}=plantarBinding({anchor,jointNames:names,offsets,jointIds},index?'right':'left')
-          leg.field=createPlantarField(anchor,groups,freedom)
+        if(!leg.sole){
+          leg.sole=bindSole(body,index?'right':'left',dynamics)
+          leg.field=createPadContact(leg.sole.surface)
         }
-        leg.state.chambers=leg.field(p,pressure,leg.settings,{
-          share:load*.5,whole:compression*clamp(strength),softness:softness('feet'),
+        leg.state.chambers=leg.field(leg.sole.sample(body,p,pressure),leg.settings,{
+          share:load*.5,classic:0,whole:compression*clamp(strength),softness:softness('feet'),
           previous:continuous?history.feet[index].padLoad*.5:load*.5,dt
         })
       }

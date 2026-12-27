@@ -422,11 +422,11 @@ test('ordinary playback resolves the support arm, individual fibres and pressure
   }
   body.anchor=rest.positions.slice()
   const digits={left:{calfResponse:100}}
-  function sample(foot,load=1,settings,solvedLoads=false){
+  function sample(foot,load=1,settings,solvedLoads=false,prior){
     const frame=structuredClone(rest)
     const pressure=new Float32Array(body.anchor.length/3)
     pressure.fill(1,base+4*foot,base+4*foot+4)
-    frame.calfMotion=applyLowerLeg(body,rest,frame,digits,[load,0],pressure,{time:0,settings,solvedLoads})
+    frame.calfMotion=applyLowerLeg(body,rest,frame,digits,[load,0],pressure,{time:prior?1/60:0,previous:prior&&[prior],settings,solvedLoads})
     assert.equal(frame.calfMotion[1],undefined)
     assert.deepEqual(frame.joints,rest.joints)
     assert.deepEqual(frame.rotations,rest.rotations)
@@ -440,10 +440,74 @@ test('ordinary playback resolves the support arm, individual fibres and pressure
   assert.notEqual(push.drive.medial,push.drive.lateralHead)
   assert.equal(air.force,0)
   assert.deepEqual(air.muscle,sample(0,0).muscle)
+  // A transfer can saturate recruitment while the contour is still settling.
+  const snap=sample(0,1,{inertia:0},false,push)
+  const follow=sample(0,1,{},false,push)
+  assert.deepEqual(follow.muscle,snap.muscle)
+  assert.ok(push.drive.anterior<follow.drive.anterior&&follow.drive.anterior<snap.drive.anterior)
+  const release=sample(1,1,{},false,rear)
+  assert.ok(push.drive.anterior<release.drive.anterior&&release.drive.anterior<rear.drive.anterior)
   const settings={weight:150,gravity:80}
   const raw=sample(1,1,settings),solved=sample(1,1.2,settings,true)
   assert.ok(Math.abs(raw.force-solved.force)<1e-8)
   assert.ok(Math.abs(raw.muscle.achilles-solved.muscle.achilles)<.001)
+  assert.ok(Math.abs(raw.drive.lateral-solved.drive.lateral)<1e-10)
+  assert.equal(sample(1,2,{weight:0}).drive.lateral,0)
+  const full=sample(1,2),heavy=sample(1,2,{weight:200})
+  const rising=sample(1,2,{weight:200},false,full)
+  assert.ok(full.drive.lateral<rising.drive.lateral&&rising.drive.lateral<heavy.drive.lateral)
+})
+
+test('the rolling patch recruits the mirrored outer shins even at fixed joint angles',()=>{
+  const {body,rest}=fixture()
+  const base=rest.positions.length/3
+  // Three equal triangles per side: heel, fifth ray and first ray.
+  for(const sign of [1,-1])for(const [x,z] of [[0,-.02],[.023,.10],[-.023,.10]]){
+    const i=rest.positions.length/3,u=.09+x
+    rest.positions=Float32Array.of(...rest.positions,sign*(u-.006),0,z-.004,
+      sign*(u+.006),0,z-.004,sign*u,0,z+.008)
+    body.triangles=Uint32Array.of(...body.triangles,i,i+1,i+2)
+  }
+  body.anchor=rest.positions.slice()
+  const digits={calfResponse:100}
+  function step(patch,load=1,last,time=last?1/60:0){
+    const f=structuredClone(rest),pressure=new Float32Array(body.anchor.length/3)
+    for(const k of [base,base+9])pressure.fill(1,k+3*patch,k+3*patch+3)
+    f.calfMotion=applyLowerLeg(body,rest,f,digits,[load,load],pressure,
+      {time,previous:last?.calfMotion})
+    assert.deepEqual(f.joints,rest.joints)
+    assert.deepEqual(f.positions.subarray(base*3),rest.positions.subarray(base*3))
+    return f
+  }
+  const heel=step(0),outer=step(1),inner=step(2),air=step(2,0),returning=step(1,1,inner)
+  assert.deepEqual(air.positions,step(1,0).positions)
+  const coarse=step(1,1,inner,1/30),fine=step(1,1,returning,1/30)
+  // Turning the whole pose must not exchange the first and fifth rays.
+  for(const yaw of [Math.PI/2,Math.PI]){
+    const q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)
+    const f=structuredClone(rest),v=new Vector3(),pressure=new Float32Array(body.anchor.length/3)
+    for(const p of [f.joints,f.positions])for(let k=0;k<p.length;k+=3)v.fromArray(p,k).applyQuaternion(q).toArray(p,k)
+    for(let k=0;k<f.rotations.length;k+=4)q.toArray(f.rotations,k)
+    for(const k of [base,base+9])pressure.fill(1,k+6,k+9)
+    const turned=applyLowerLeg(body,rest,f,digits,[1,1],pressure,{time:0})
+    for(const [i,side] of turned.entries()){
+      assert.ok(Math.abs(side.medialArm-.023)<1e-7)
+      for(const key of ['longus','brevis'])assert.ok(Math.abs(side.drive[key]-inner.calfMotion[i].drive[key])<1e-6)
+    }
+  }
+  for(const i of [0,1]){
+    const drive=f=>f.calfMotion[i].drive
+    for(const key of ['longus','brevis'])assert.ok(Math.abs(drive(fine)[key]-drive(coarse)[key])<1e-10)
+    assert.ok(drive(heel).brevis>drive(heel).longus)
+    assert.ok(drive(inner).longus>drive(inner).brevis)
+    assert.ok(drive(inner).longus>drive(returning).longus&&drive(returning).longus>drive(outer).longus)
+    // Compare the skin, not just the activation or the studio shader.
+    const leg=lowerLeg(body,rest,i)
+    const point=t=>leg.points.find(p=>Math.abs(t-p.t)<.01&&p.a>.94&&Math.abs(p.b-(t>.5?0:-.26))<.05).k
+    const change=(a,b,t)=>(i?-1:1)*(a.positions[point(t)]-b.positions[point(t)])
+    assert.ok(change(inner,outer,.65)>.0008)
+    assert.ok(change(heel,outer,.40)>.0004)
+  }
 })
 
 test('transverse inertia follows acceleration, recovers, and neither scrubbing nor a replay accumulates a second step',()=>{
@@ -478,12 +542,18 @@ test('tendon extension travels with its own junction, not the heel or a neighbou
   const names=['medialTravel','lateralTravel','soleusTravel']
   const drive={...state.drive,medialTravel:0,lateralTravel:0,soleusTravel:0}
   const neutral=leg.fibres.update(drive).map(f=>f.rows.map(r=>r.shift))
+  leg.fibres.push(drive,0)
+  const margin=leg.points.map(p=>p.mark)
   for(const [i,key] of names.entries()){
     assert.equal(state.drive[key],Math.min(.04,state.muscle.fibres[i].extension/leg.basis.length))
     const active={...drive,[key]:.016}
     leg.fibres.push(active,0)
     for(const p of leg.points)if(body.anchor[p.k+1]<.153)assert.equal(p.lift,0)
     assert.ok(Math.abs(leg.points.reduce((s,p)=>s+p.flux*p.lift,0))<1e-10)
+    // The visible border follows the two superficial heads without
+    // supplying volume a second time when the solid calf is enabled.
+    assert.ok(Math.abs(leg.points.reduce((s,p)=>s+p.flux*p.mark,0))<1e-10)
+    assert.equal(leg.points.some((p,j)=>Math.abs(p.mark-margin[j])>1e-6),i<2)
     for(const [j,f] of leg.fibres.update(active).entries()){
       const delta=f.rows.map((r,k)=>r.shift-neutral[j][k])
       assert.equal(delta[0],0)
@@ -492,6 +562,25 @@ test('tendon extension travels with its own junction, not the heel or a neighbou
       else assert.ok(delta.every(x=>!x))
     }
   }
+  leg.fibres.push({...drive,free:0},0)
+  assert.ok(leg.points.every(p=>p.mark===0))
+})
+
+test('at fixed shin length a slender calf carries a shallower surface margin',()=>{
+  function peak(scale){
+    const {body,rest}=fixture()
+    for(let k=0;k<rest.positions.length;k+=3){
+      const x=.09*Math.sign(rest.positions[k])
+      rest.positions[k]=x+scale*(rest.positions[k]-x)
+      rest.positions[k+2]*=scale
+    }
+    const leg=lowerLeg(body,rest,0)
+    const {drive}=leg.sample(rest,[0,0])
+    leg.fibres.push({...drive,anterior:1,lateral:1,longus:1,brevis:1},0)
+    return leg.points.reduce((m,p)=>Math.max(m,Math.abs(p.mark)),0)
+  }
+  const regular=peak(1),slim=peak(.5)
+  assert.ok(regular>0&&slim>0&&slim<.9*regular)
 })
 
 test('a cached drive is enough to undo the response and clear Studio relief on a held pose',()=>{
@@ -1091,6 +1180,19 @@ test('active volume replays on the selected leg, releases, and is removed once b
   assert.deepEqual(replay.positions,loaded.positions)
   assert.deepEqual(make(-.001,.04,loaded.calfMotion).positions,quiet.positions)
   assert.equal(make(0,0,null,{settings:{}}).calfMotion[1].volume,undefined)
+  // The same bulk field with and without the superficial margin. At zero
+  // modal displacement the solid must preserve the margin exactly once.
+  const leg=lowerLeg(body,rest,1)
+  function relief(free){
+    leg.fibres.push({...drive,free},0)
+    for(const p of leg.points)p.dx=p.dy=p.dz=0
+    leg.volumeField.displace({})
+    assert.ok(Math.abs(leg.points.reduce((s,p)=>s+p.flux*p.lift,0))<1e-10)
+    return leg.points.map(p=>p.lift)
+  }
+  const bulk=relief(0),both=relief(1)
+  assert.ok(leg.points.some(p=>Math.abs(p.mark)>.0001))
+  assert.ok(leg.points.every((p,j)=>Math.abs(both[j]-bulk[j]-p.mark)<1e-10))
 })
 
 test('an unavailable calf solid keeps radial sway on replay and on the way into IK',()=>{

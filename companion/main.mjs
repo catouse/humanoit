@@ -19,6 +19,7 @@ import {hairService} from '../services/hair-studio.mjs'
 import {lipService} from '../services/lips.mjs'
 import {voiceService} from '../services/speech.mjs'
 import {clothService} from '../services/cloth-bake.mjs'
+import {motionPrompt} from '../services/motion-prompt.mjs'
 import {projectMiddleware} from '../services/projects.mjs'
 
 const projectsPrefix='/api/humanoit/projects'
@@ -51,7 +52,9 @@ export async function chooseBridgePort(candidates=mcpPorts){
 }
 
 export async function capabilities(key){
-  const services={packages:{available:true,api:1,security:1,tools:true,library:libraryProtocol,lowerLeg:true},connection:{available:true},keys:{available:true},wizard:{available:true,api:1},hair:{available:true},lips:{available:true}}
+  // Prompts come with the connection, because a Companion without them rejects
+  // a status request that names them.
+  const services={packages:{available:true,api:1,security:1,tools:true,library:libraryProtocol,lowerLeg:true},connection:{available:true,motion:1},keys:{available:true},wizard:{available:true,api:1},hair:{available:true},lips:{available:true}}
   const folder=projectsFolder()
   if(folder)services.connection.projects=folderId(folder)
   if(!key||key==='mcp'){
@@ -80,7 +83,8 @@ export function companionServer({origins:allowed=origins(),port=5868,grants,upda
   }}
   const background=[]
   server.backgroundBusy=()=>background.some(busy=>busy())
-  for(const service of [apiKeys,wizardService,hairService,lipService,voiceService,clothService])
+  // Cloth takes every path the others leave, so it goes last.
+  for(const service of [apiKeys,wizardService,hairService,lipService,voiceService,motionPrompt,clothService])
     service.configureServer({middlewares,httpServer:server,trackBackgroundJob:busy=>background.push(busy)})
   const packages=packageHandler(companionPaths())
   function services(req,res){

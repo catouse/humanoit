@@ -41,7 +41,7 @@ const status=async send=>(await (await send('/v1/status?feature=connection')).js
 
 test('Companion exposes no project route until a folder is configured',async t=>{
   const {send,base}=await start(t,false)
-  assert.deepEqual(await status(send),{available:true})
+  assert.deepEqual(await status(send),{available:true,motion:1})
   assert.equal((await capabilities('connection')).connection.projects,undefined)
   for(const path of [projectsRoute,projectsRoute+'?file=Arpi.humanoit',projectsRoute+'/hairstyles'])
     assert.equal((await send(path,{headers:{'x-humanoit':'projects'}})).status,404)

@@ -1,3 +1,4 @@
+import {validAge} from '../character/age.js'
 // The optional metadata only restores editor controls. Native geometry,
 // joints, UVs, normal vectors, skinning and behavior always come first.
 const field='forma.body.v1'
@@ -30,6 +31,7 @@ function projectState(b,s){
   if(s.poseOffsets!=null&&(!record(s.poseOffsets)||!Object.entries(s.poseOffsets).every(([k,v])=>
     b.jointNames.includes(k)&&vector(v,6,4)&&v.slice(3).every(x=>x>-.99))))return null
   if(!record(s.detail)||!settings(s.detail)||!settings(s.digits??null)||!settings(s.head??null))return null
+  if('age' in s.detail&&!validAge(s.detail.age))return null
   if(linkedFace(s.head?.preset)&&!b.head?.hasIdentity?.(s.head.preset))return null
   if(!record(s.blend)||!finite(s.blend.amount,100)||!safeText(s.blend.region))return null
   const design=Object.hasOwn(b.presets,s.blend.key)

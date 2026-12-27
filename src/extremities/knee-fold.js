@@ -20,7 +20,9 @@ function fair(p,patch,passes,amount){
       for(const k of links)next.add(v.fromArray(p,k))
       next.multiplyScalar(1/links.length).lerp(v.fromArray(p,i),1-w*amount)
     }
-    for(const {i,next} of patch)next.toArray(p,i)
+    for(const {i,next} of patch){
+      p[i]=next.x;p[i+1]=next.y;p[i+2]=next.z
+    }
   }
 }
 

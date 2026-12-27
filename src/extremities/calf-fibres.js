@@ -79,7 +79,6 @@ export function calfFibres(section,length,points,area,layout){
   const layers=names.map(id=>fibre(id,section,layout))
   const links=[]
   for(const p of points){
-    p.lift=0
     for(const layer of layers){
       const k=p.t*slices,i=Math.min(slices-1,Math.floor(k)),u=k-i
       const a=layer.rows[i],b=layer.rows[i+1]
@@ -103,8 +102,30 @@ export function calfFibres(section,length,points,area,layout){
     // A taut cord is more exposed as the adjacent bellies draw up.
     const loaded=drive.medial!=null
     const cord=drive.achilles*(loaded?.04+.07*(drive.gastro+drive.soleus):.048)
+    const inner=.31+1.03*smooth(.08,.72,drive.medial??drive.gastro)
+    const outer=.31+1.03*smooth(.08,.72,drive.lateralHead??drive.gastro)
+    const medial=drive.medialTravel??0,lateral=drive.lateralTravel??0
+    const iShift=.56*inner*medial,oShift=.56*outer*lateral
+    const strap=1.5*drive.anterior
+    // Only the superficial margins follow the two junctions here.
+    // The deeper soleus already acts through the bulk displacement.
+    const free=drive.free??1
+    const contour=3.2*free
+    const channel=.34+1.5*(drive.taut??drive.achilles)
+    const shin=.27+1.13*drive.anterior
+    const longus=drive.longus??drive.lateral,brevis=drive.brevis??drive.lateral
+    // Dorsiflexion draws the strap taut even without a plant.
+    const ankle=.29+1.33*drive.lateral+.72*(drive.reach??0)*(1-drive.lateral)
+    const roll=3.27*(longus-brevis)
+    const mm=length/400*free
     for(const p of points){
       const m=p.activeModes
+      // These superficial margins ride *on* the bulk solution. Don't
+      // subtract their low frequencies when swapping in a solid calf.
+      const border=m.lip*mix(inner,outer,m.outerMix)+m.shift*mix(iShift,oShift,m.outerMix)
+      p.mark=mm*p.margin*(border+m.channel*channel+m.tibial*shin+m.fibular*.32+strap*m.strap)
+      p.mark+=mm*(p.margin*(3.66*m.longus*longus+3.08*m.brevis*brevis+m.rock*roll)+m.ankle*ankle)
+      p.mark+=contour*p.size*(m.innerRim*medial+m.outerRim*lateral)
       p.lift=p.size*(m.planes+m.front*drive.anterior+m.side*drive.lateral+m.cord*cord)
       if(loaded){
         p.lift+=p.size*(m.inner*drive.medial+m.outer*drive.lateralHead+m.deep*drive.soleus)
@@ -113,12 +134,15 @@ export function calfFibres(section,length,points,area,layout){
     }
     // A low soleus insertion can reach the ankle. Blend its moving
     // field out at the same boundary as the other loaded contours.
-    for(const {p,a,b,u,weight} of links)p.lift+=(loaded?p.edge:1)*weight*mix(a.lift,b.lift,u)
+    for(const {p,a,b,u,weight} of links)p.lift+=(loaded?p.fade:1)*weight*mix(a.lift,b.lift,u)
     // Redistribute under the fascia. Do not turn a local contraction into
     // net inflation, even on meshes with very uneven sampling.
-    let flux=0
-    for(const p of points)flux+=p.flux*p.lift
-    for(const p of points)p.lift-=p.balance*flux/area
+    let flux=0,skin=0
+    for(const p of points){flux+=p.flux*p.lift;skin+=p.flux*p.mark}
+    for(const p of points){
+      p.mark-=p.balance*skin/area
+      p.lift+=p.mark-p.balance*flux/area
+    }
   }
   return {update,push}
 }

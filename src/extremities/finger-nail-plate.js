@@ -9,7 +9,13 @@ const lift=x=>x<-.08?0:x>.08?x:(x+.08)**2/.32
 // with its outside edge below the skin, not an open flap around the plate.
 // Work in millimetres until the final conversion to object coordinates.
 export function fingerPlate({id,sign},{surface,local,tip,radius},c){
-  const edge=Math.max(0,c.fingerPlateEdge+c[id+'NailEdge'])
+  // Only a negative shared length trims short of the fingertip. Projects
+  // saved with a negative adjustment on one finger alone keep their shape.
+  // Ease negative offsets in over the first 2 mm of trim. Otherwise an
+  // existing -4 mm adjustment jumps into effect at the first -0.1 mm step.
+  const shared=c.fingerPlateEdge,adjust=c[id+'NailEdge']
+  const length=shared+(shared<0&&adjust<0?adjust*Math.min(1,-shared/2):adjust)
+  const trim=shared<0&&length<0
   const taper=clamp((c.fingerPlateTaper+c[id+'NailTaper'])*.01,0,1)
   // Fit the plate on the bed after measuring its growth axis. Narrowing
   // the skin as well would change finger width and rotate oblique beds.
@@ -20,7 +26,16 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
   // Move the cuticle along the actual skin without moving the distal tip.
   // Shift the widest section slightly with it to retain rounded shoulders.
   const reach=c[id+'NailRoot']??0
-  const pivot=tip*.45,center=pivot-.23*reach,base=tip*.044-reach,end=tip+edge
+  const pivot=tip*.45,center=pivot-.23*reach,base=tip*.044-reach
+  // A trimmed edge still leaves a distal half beyond the widest section.
+  const edge=trim?Math.max(length,Math.max(.55*tip,center+.2*tip)-tip):Math.max(0,length)
+  const end=tip+edge
+  // The folds, pale margin and contact fades belong to the distal end of the
+  // plate. On a trimmed nail stretch them to finish at its own edge, without
+  // moving the root, so the fold cannot wrap over a short free edge.
+  const distal=edge<0?t=>t*(1+(tip/end-1)*smooth(.2,.55,t)):t=>t
+  // Trimmed nails are cut straighter than the rounded extension.
+  const squared=edge<0?Math.min(2,-.6*edge):0
   const N=64
   const gapField=[],foldField=[],blend=[]
   const coords=[],vertices=[],uv=[],color=[],channels=[],enamel=[],skin=[]
@@ -52,7 +67,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     const arch=(root.rise+blend*(crown.rise-root.rise)+station*extraRise)*(1+c.fingerPlateArch*.007)
     // The folds restrain roll until the plate leaves the pad. Tilting
     // raises one shoulder without steering the tip or unseating the root.
-    const roll=tilt*radius*(.12+.88*smooth(.64,1.15,t))
+    const roll=tilt*radius*(.12+.88*smooth(.64,1.15,distal(t)))
     const lean=root.lean+blend*(crown.lean-root.lean)+station*extraLean+roll
     // Limit longitudinal slope even on a long extension.
     const curve=bow*dy*dy*(dy<0?.55:1/(1+dy/(.48*tip)))
@@ -75,7 +90,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     const a=i*Math.PI*2/N,t=Math.sin(a),q=Math.cos(a)
     const b=center+t*(t<0?center-base:end-center)
     // Independently round the proximal crescent and taper the extension.
-    const power=t<0?2.04:4.1-2.4*taper
+    const power=t<0?2.04:4.1-2.4*taper+squared
     const width=Math.sqrt(Math.max(0,1-Math.abs(t)**power))
     const narrow=t>0?1-.67*taper*t*t:1
     const dx=radius*widthScale*Math.sign(q)*width*narrow
@@ -89,12 +104,13 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     const {a,t,u,h:pad,roof}=sample(dx,b)
     const h=r>.96?Math.max(pad,roof+seat):pad
     const [x,y]=local(a,b)
+    const d=distal(t)
     // The contact groove follows the actual skin, then fades away where
     // the plate clears it. This leaves a rounded underside visible from below.
-    const contact=smooth(.83,.55,t)*smooth(2.65,1.4,roof-h)*(1-smooth(.69,.91,r)*(1-attached))
+    const contact=smooth(.83,.55,d)*smooth(2.65,1.4,roof-h)*(1-smooth(.69,.91,r)*(1-attached))
     // Narrow the lateral folds and lower the ridge before it meets the
     // free edge. Their pigment and the shadow in the groove recede with it.
-    const tail=smooth(.38,.74,t)
+    const tail=smooth(.38,.74,d)
     const bank=contact*smooth(.80+.085*tail,.944+.035*tail,r)
     const top=roof+lift(h+enamelClearance-roof)-(contact?contact*lift(roof-h-thick-.13):0)
     const z=bank?top+(h+lip*fold*(1-.85*tail)+.065*Math.max(0,1-fold)-top)*bank:top
@@ -103,7 +119,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     // so the change cannot turn the tip or crease the reflected highlight.
     if(drop>1&&Number.isFinite(pad)){
       const gap=z-depth-pad
-      const seating=smooth(.90,.64,t)*smooth(.985,.92,r)*smooth(1.85,.92,gap)
+      const seating=smooth(.90,.64,d)*smooth(.985,.92,r)*smooth(1.85,.92,gap)
       depth+=seating*Math.min(.34,lift(gap+.035))
       // The coarser underside can bridge a step where the pad ends between
       // enamel samples. Keep a quarter of the shell below the unlifted roof.
@@ -115,8 +131,8 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     color.push(0,0,0)
     // The pale margin starts at loss of contact, and only gradually loses
     // the warm return from the pad. It is independent of total nail length.
-    const gap=smooth(.04,1.1,top-thick-h)*smooth(.63,.82,t)
-    const free=.46*gap+.54*smooth(.82,1.18,t+.085*u*u)
+    const gap=smooth(.04,1.1,top-thick-h)*smooth(.63,.82,d)
+    const free=.46*gap+.54*smooth(.82,1.18,d+.085*u*u)
     const moon=smooth(.31,.14,t+.15*u*u)*smooth(.02,.13,t)
     const support=bank*(1-tail)
     const occlusion=shade*(1-.13*support*(1-tissue))
@@ -126,7 +142,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
     foldField.push(Math.round(255*skinWeight),Math.round(255*clamp((r-.944)/.056,0,1)))
     // The center of the supported bed reaches farther than each side.
     // A measured lift advances the local edge by a fraction of a millimeter.
-    const junction=b-.93*tip+.51*radius*u*u+.35*gap
+    const junction=b-.93*Math.min(tip,end)+.51*radius*u*u+.35*gap
     gapField.push(junction,free,occlusion,t)
     blend.push(.45*support*smooth(.6,.08,drop))
   }
@@ -136,7 +152,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
   // both ends clear the skin. Measure the required lift along the seam.
   const span=t=>smooth(.57,.81,t)*smooth(1.34,.95,t)
   function check(i,j){
-    const b=.5*(coords[2*i+1]+coords[2*j+1]),t=b/tip
+    const b=.5*(coords[2*i+1]+coords[2*j+1]),t=distal(b/tip)
     if(t<.68||t>1.02)return
     const h=surface(.5*(coords[2*i]+coords[2*j]),b)
     const z=500*(vertices[3*i+2]+vertices[3*j+2])
@@ -185,7 +201,7 @@ export function fingerPlate({id,sign},{surface,local,tip,radius},c){
   for(let i=0;i<N;i++)enamel.push(back,prev+(i+1)%N,prev+i)
   // A single smooth correction keeps the enamel and its underside parallel.
   if(clearance>0)for(let i=0;i<vertices.length/3;i++)
-    vertices[3*i+2]+=.001*clearance*span(coords[2*i+1]/tip)
+    vertices[3*i+2]+=.001*clearance*span(distal(coords[2*i+1]/tip))
   const geo=new BufferGeometry()
   geo.setAttribute('position',new Float32BufferAttribute(vertices,3))
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2))

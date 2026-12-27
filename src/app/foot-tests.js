@@ -1,8 +1,8 @@
 import {footTests} from '../motion/foot-tests.js'
-import {attr,button,div,h,pressed,span,titleRow,tool} from './ui.js'
+import {attr,button,div,h,info,pressed,span,titleRow,tool} from './ui.js'
 import './foot-tests.css'
 
-export function footTestsPanel(ctx){
+export function footTestsPanel(ctx,contact){
   const m=ctx.motion
   const inspector=(label,leg,icon,hint)=>button(label,async()=>{
     try{
@@ -18,7 +18,8 @@ export function footTestsPanel(ctx){
       if(ctx.tab==='Feet'&&panel.isConnected)openCalfLab(ctx)
     }catch(error){ctx.error(error)}
   },'','chip','Compare muscle forces and soft contact on the current lower leg')
-  const entries=[...Object.entries(footTests),['Footsie',{label:'Footsie 2'}]]
+  const supported=contact.status==='available'
+  const entries=supported?[...Object.entries(footTests),['Footsie',{label:'Footsie 2'}]]:[]
   let prior
   function restore(){
     if(prior&&ctx.crop==='feet'&&ctx.side===prior.side)ctx.view.restore(prior)
@@ -54,7 +55,7 @@ export function footTestsPanel(ctx){
       if(ctx.tab==='Feet'&&panel.isConnected)openArchLab(ctx)
     }catch(error){ctx.error(error)}
   },'','chip','Compare the fitted arch at rest and under five test loads')
-  const buttons=[...motions,arch]
+  const buttons=supported?[...motions,arch,mechanics]:[arch]
   const range=attr(h('input'),{type:'range',min:0,step:1,'aria-label':'Foot test frame'})
   range.oninput=()=>m.seek(Number(range.value)/m.footClip.fps)
   const play=tool('Play','Play foot test',()=>m.play())
@@ -69,7 +70,8 @@ export function footTestsPanel(ctx){
     m.redraw()
   },'','chip','Compare a firmer calf at the same body weight')
   const panel=div('stack',titleRow('Test motion',calf,inspect),
-    attr(div('chip-grid',[...buttons,mechanics]),{role:'group','aria-label':'Foot motion tests'}),bar,brace,balance)
+    attr(div('chip-grid',buttons),{role:'group','aria-label':'Foot motion tests'}),bar,brace,balance)
+  if(!supported)panel.append(info(contact.reason))
   function refresh(){
     const active=m.feet&&(m.active||m.loading)
     bar.hidden=!active

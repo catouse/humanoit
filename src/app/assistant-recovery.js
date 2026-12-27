@@ -1,3 +1,5 @@
+import {savedEngine} from './studio-presets.js'
+
 // A tab reopens its own edits independently of the wizard graph. Only an
 // opaque key goes in history. Never store MCP settings or credentials here.
 let database
@@ -93,6 +95,10 @@ export function assistantRecovery(ctx,workspace,dirty,fingerprint,same=Object.is
     const key=history.state?.assistantRecovery
     if(!key)return
     const row=await access('readonly',store=>store.get(key))
+    if(row){
+      savedEngine(row.state)
+      if(row.base)savedEngine(row.base)
+    }
     if(!row||row.source!==identity(origin,state))throw Error('Recovery does not match this project.')
     return {...row,key,conflict:row.revision!==revision(origin)}
   }

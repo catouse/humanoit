@@ -229,8 +229,7 @@ function fillWebs(p,rays,across,amount){
 
 export function createFootRig(data){
   const feet=[prepare(data,'left',1),prepare(data,'right',-1)]
-  const contact=createFootContact(data)
-  let nailMask,springs
+  let nailMask,springs,contact
   function deform(out,values,{rest,ground=true,footContact,springs:allowSprings=true}={}){
     if(ground&&allowSprings&&(hasSpring(values,'left')||hasSpring(values,'right'))){
       springs??=manualSprings(data)
@@ -338,6 +337,7 @@ export function createFootRig(data){
         for(let k=1;k<out.joints.length;k+=3)out.joints[k]-=min
       }
       if(load.left||load.right){
+        contact??=createFootContact(data)
         if(pads)out.plantarRest=contact.rest(p,pads)
         contact.apply(p,{...load,digits:pads,manual:values,previousLoad:footContact?.previousLoad})
         // Pressure belongs to this pose. The next call reuses the scratch map.
@@ -346,6 +346,7 @@ export function createFootRig(data){
     }
     for(const leg of feet)if(leg.compliance)leg.contact(p,leg.compliance,ground)
     if(!ground&&footContact){
+      contact??=createFootContact(data)
       // Reapply contact after the fold solve, in the same order as capture.
       // The preserved world height already includes the pressure displacement.
       const pads=motionPadInputs(values)

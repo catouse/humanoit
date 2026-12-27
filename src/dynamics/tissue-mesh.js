@@ -53,54 +53,41 @@ function minimize(start,diagonal,evaluate,iterations){
   return {x,steps:step,energy,change}
 }
 
-// Derivatives of six times signed volume. The sign is fixed by *rest*,
-// not by the current pose. No division by a current edge length here.
-function volume(p,a,b,c,d,g,t){
+// Inspect signed volumes on every tetrahedron, not only the average
+// volume of a closed shell. In particular, a thin shear layer can fold
+// while the outer surface still looks plausible.
+export function determinant(p,a,b,c,d){
+  const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
+  const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
+  const l=p[d]-p[a],m=p[d+1]-p[a+1],n=p[d+2]-p[a+2]
+  return x*(v*n-w*m)+y*(w*l-u*n)+z*(u*m-v*l)
+}
+
+// Share rest gradients, material and lumped masses with the small-strain
+// projection. Only the nonlinear solver needs the preconditioner g.
+export function tissueElement(p,{ids,cover,glide,braced},g){
+  const [a,b,c,d]=ids.map(i=>3*i)
   const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
   const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
   const l=p[d]-p[a],m=p[d+1]-p[a+1],n=p[d+2]-p[a+2]
   const bx=v*n-w*m,by=w*l-u*n,bz=u*m-v*l
-  const det=x*bx+y*by+z*bz
-  if(!g&&!t)return det
-  const j=det/t.rest
-  if(j<=.05)return Infinity
+  const det=x*bx+y*by+z*bz,size=Math.abs(det)/6
+  if(!(size>1e-14))return
   const cx=m*z-n*y,cy=n*x-l*z,cz=l*y-m*x
   const dx=y*w-z*v,dy=z*u-x*w,dz=x*v-y*u
   const ax=-bx-cx-dx,ay=-by-cy-dy,az=-bz-cz-dz
-  if(!t.prepared){
-    t.prepared=true
-    t.grad=[[ax/det,ay/det,az/det],[bx/det,by/det,bz/det],[cx/det,cy/det,cz/det],[dx/det,dy/det,dz/det]]
-    if(!g)return
-    const k=t.k/(t.rest*t.rest)
+  const bulk=size*(glide?38000:cover?62000:105000)
+  const grad=[[ax/det,ay/det,az/det],[bx/det,by/det,bz/det],[cx/det,cy/det,cz/det],[dx/det,dy/det,dz/det]]
+  if(g){
+    const k=bulk/(det*det)
     g[a]+=k*ax*ax;g[a+1]+=k*ay*ay;g[a+2]+=k*az*az
     g[b]+=k*bx*bx;g[b+1]+=k*by*by;g[b+2]+=k*bz*bz
     g[c]+=k*cx*cx;g[c+1]+=k*cy*cy;g[c+2]+=k*cz*cz
     g[d]+=k*dx*dx;g[d+1]+=k*dy*dy;g[d+2]+=k*dz*dz
-    return
   }
-  // Volumetric part of a compressible neo-Hookean energy. The
-  // activation map has determinant one, so det(Fe) = det(F).
-  const log=Math.log(j)
-  const q=(t.k*log-t.mu)/(j*t.rest)
-  g[a]+=q*ax;g[a+1]+=q*ay;g[a+2]+=q*az
-  g[b]+=q*bx;g[b+1]+=q*by;g[b+2]+=q*bz
-  g[c]+=q*cx;g[c+1]+=q*cy;g[c+2]+=q*cz
-  g[d]+=q*dx;g[d+1]+=q*dy;g[d+2]+=q*dz
-  return (.5*t.k*log-t.mu)*log-1.5*t.mu
-}
-
-// Share the material, gradients and lumped masses with the small-strain
-// playback projection. Only the nonlinear solver needs the preconditioner.
-export function tissueElement(rest,{ids,cover,glide,braced},weights){
-  const [a,b,c,d]=ids.map(i=>3*i)
-  const v=volume(rest,a,b,c,d),size=Math.abs(v)/6
-  if(!(size>1e-14))return
-  const t={a,b,c,d,rest:v,k:size*(glide?38000:cover?62000:105000),mu:0,prepared:false,grad:null}
-  // In the mobile model the deep layers brace as they contract.
-  // Keeping the resting bulk term while increasing shear ninefold
-  // otherwise makes a maximally active compartment highly compressible.
-  if(braced)t.restBulk=t.k
-  volume(rest,a,b,c,d,weights,t)
+  // The mobile model braces the deep layers as they contract: keeping
+  // bulk fixed while increasing shear would allow too much compression.
+  const t={a,b,c,d,rest:det,k:bulk,restBulk:braced?bulk:0,grad}
   return {t,size,mass:size*(glide?1000:cover?920:1050)/4,shear:size*(glide?380:cover?3400:8800)}
 }
 
@@ -112,86 +99,133 @@ export function tissueMesh(nodes,cells){
   const n=3*nodes.length
   const rest=Float64Array.from(nodes.flatMap(v=>v.position))
   const weights=new Float64Array(n),mass=new Float64Array(n)
-  const edges=[],tetrahedra=[],assembly=[],lookup=new Map()
+  const edges=[],lookup=new Map()
+  const count=cells.length,corners=new Uint32Array(4*count),coverFlags=new Uint8Array(count)
+  const dets=new Float64Array(count),shearValues=new Float64Array(count),braces=new Float64Array(count)
+  const bulk=new Float64Array(count),modulus=new Float64Array(count)
+  // Six undirected edges per tetrahedron. Compile the reference
+  // gradients in cell order so playback can sum contiguous terms
+  // without retaining six extra objects per cell.
+  const targets=new Uint32Array(6*cells.length),terms=new Float64Array(2*targets.length)
+  let cursor=0
   let initial=0
-  for(const cell of cells){
+  for(let h=0;h<count;h++){
+    const cell=cells[h]
     const {ids,cover}=cell
     const element=tissueElement(rest,cell,weights)
     if(!element)throw Error('Degenerate reference cell')
     const {t,size,mass:share,shear}=element
     initial+=size
-    tetrahedra.push(t)
-    const entry={t,ids,cover,shear,terms:[]}
-    assembly.push(entry)
+    // Reuse this stencil for the full-space volume diagnostics.
+    corners[4*h]=t.a;corners[4*h+1]=t.b;corners[4*h+2]=t.c;corners[4*h+3]=t.d
+    dets[h]=t.rest;bulk[h]=t.k;braces[h]=t.restBulk
+    shearValues[h]=shear;coverFlags[h]=cover?1:0
     for(const i of ids){
       for(let s=0;s<3;s++)mass[i*3+s]+=share
       for(const j of ids){
         if(i>=j)continue
         const key=i*nodes.length+j
-        let edge=lookup.get(key)
-        if(!edge){
+        let index=lookup.get(key)
+        if(index===undefined){
           const a=i*3,b=j*3
           const l2=(rest[a]-rest[b])**2+(rest[a+1]-rest[b+1])**2+(rest[a+2]-rest[b+2])**2
-          edge={a,b,l2,length:Math.sqrt(l2),sheet:0,k:0}
-          edges.push(edge)
-          lookup.set(key,edge)
+          index=edges.length
+          edges.push({a,b,l2,sheet:0})
+          lookup.set(key,index)
         }
         // The reference gradients are constant in a linear tetrahedron.
         const ga=t.grad[ids.indexOf(i)],gb=t.grad[ids.indexOf(j)]
-        entry.terms.push({edge,radial:-(ga[0]*gb[0]+ga[2]*gb[2]),axial:-ga[1]*gb[1]})
+        const edge=edges[index]
+        targets[cursor]=index
+        terms[2*cursor]=-(ga[0]*gb[0]+ga[2]*gb[2])
+        terms[2*cursor+1]=-ga[1]*gb[1]
+        cursor++
         edge.sheet+=size/edge.l2*membrane(nodes[i],nodes[j])
       }
     }
-    t.grad=null
+  }
+  // Compile the two playback stencils in their original summation
+  // order. Keep the changing moduli in dense arrays, not on thousands
+  // of rest objects. The edge sums feed both gradient and diagonal.
+  const restSquared=new Float64Array(edges.length)
+  const ends=new Uint32Array(2*edges.length),sums=new Float64Array(edges.length)
+  const sheetK=new Float64Array(edges.length),restLength=new Float64Array(edges.length)
+  for(let i=0;i<edges.length;i++){
+    const {a,b,sheet,l2}=edges[i]
+    ends[2*i]=a;ends[2*i+1]=b
+    sheetK[i]=sheet;restSquared[i]=l2;restLength[i]=Math.sqrt(l2)
   }
   // Shared exact material for full-space minimisation and projected
   // corrections. Prepare once for each set of fibre lengths.
-  const stencil=new Float64Array(edges.length*5)
   function prepare(strain,activation,stiffness,diagonal){
     // Active contraction along the proximal axis y. For stretch h the
     // radial stretch is 1/sqrt(h) so Fa preserves volume. Assemble
     // mu*V*||F Fa^-1||^2 / 2 over reference gradients. Since sum grad N_i
     // is zero this is an exact signed pair stencil, not length springs.
-    for(const e of edges)e.k=0
-    for(const {t,ids,cover,shear,terms} of assembly){
-      const [a,b,c,d]=ids
+    sums.fill(0)
+    let term=0
+    for(let i=0;i<count;i++){
+      const cover=coverFlags[i],shear=shearValues[i]
+      const a=corners[4*i]/3,b=corners[4*i+1]/3,c=corners[4*i+2]/3,d=corners[4*i+3]/3
       const active=cover?0:.25*(activation[a]+activation[b]+activation[c]+activation[d])
       const h=cover?1:1-.25*(strain[a]+strain[b]+strain[c]+strain[d])
-      t.mu=shear*stiffness*(1+8*active)
-      if(t.restBulk)t.k=t.restBulk*(1+4*active*stiffness)
-      for(const {edge,radial,axial} of terms)edge.k+=t.mu*(h*radial+axial/(h*h))
+      const mu=shear*stiffness*(1+8*active)
+      modulus[i]=mu
+      if(braces[i])bulk[i]=braces[i]*(1+4*active*stiffness)
+      const h2=h*h
+      for(const end=term+6;term<end;term++){
+        sums[targets[term]]+=mu*(h*terms[2*term]+terms[2*term+1]/h2)
+      }
     }
-    // Keep each signed edge contiguous for repeated line-search passes.
-    let index=0
-    for(const e of edges){
-      stencil[index++]=e.a;stencil[index++]=e.b;stencil[index++]=e.k
-      stencil[index++]=e.sheet;stencil[index++]=e.length
-      if(diagonal)for(let s=0;s<3;s++){
-        const w=e.k+e.sheet*(rest[e.a+s]-rest[e.b+s])**2/e.l2
-        diagonal[e.a+s]+=w;diagonal[e.b+s]+=w
+    if(diagonal)for(let i=0;i<sums.length;i++){
+      const a=ends[2*i],b=ends[2*i+1]
+      for(let s=0;s<3;s++){
+        const w=sums[i]+sheetK[i]*(rest[a+s]-rest[b+s])**2/restSquared[i]
+        diagonal[a+s]+=w;diagonal[b+s]+=w
       }
     }
   }
   function internal(p,g){
     let energy=0
-    for(let i=0;i<stencil.length;i+=5){
-      const a=stencil[i]|0,b=stencil[i+1]|0,sheet=stencil[i+3]
+    for(let i=0;i<sums.length;i++){
+      const a=ends[2*i],b=ends[2*i+1],sheet=sheetK[i]
       const u=p[a]-p[b],v=p[a+1]-p[b+1],w=p[a+2]-p[b+2]
       const l2=u*u+v*v+w*w
-      let f=stencil[i+2]
+      let f=sums[i]
       energy+=.5*f*l2
       if(sheet){
         const length=Math.sqrt(l2)
         if(length<1e-8)return Infinity
-        const dl=length-stencil[i+4]
+        const dl=length-restLength[i]
         f+=sheet*dl/length
         energy+=.5*sheet*dl*dl
       }
       g[a]+=f*u;g[a+1]+=f*v;g[a+2]+=f*w
       g[b]-=f*u;g[b+1]-=f*v;g[b+2]-=f*w
     }
-    for(const t of tetrahedra){
-      const value=volume(p,t.a,t.b,t.c,t.d,g,t)
+    // Keep the current cofactors in registers through the force scatter.
+    // det is signed sixfold volume; only the reference fixes the sign.
+    for(let i=0;i<count;i++){
+      const a=corners[4*i],b=corners[4*i+1],c=corners[4*i+2],d=corners[4*i+3]
+      const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
+      const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
+      const l=p[d]-p[a],m=p[d+1]-p[a+1],n=p[d+2]-p[a+2]
+      const bx=v*n-w*m,by=w*l-u*n,bz=u*m-v*l
+      const det=x*bx+y*by+z*bz
+      const j=det/dets[i]
+      if(j<=.05)return Infinity
+      const cx=m*z-n*y,cy=n*x-l*z,cz=l*y-m*x
+      const dx=y*w-z*v,dy=z*u-x*w,dz=x*v-y*u
+      const ax=-bx-cx-dx,ay=-by-cy-dy,az=-bz-cz-dz
+      // Volumetric part of a compressible neo-Hookean energy. The
+      // activation map has determinant one, so det(Fe) = det(F).
+      const log=Math.log(j),k=bulk[i],mu=modulus[i]
+      const q=(k*log-mu)/(j*dets[i])
+      g[a]+=q*ax;g[a+1]+=q*ay;g[a+2]+=q*az
+      g[b]+=q*bx;g[b+1]+=q*by;g[b+2]+=q*bz
+      g[c]+=q*cx;g[c+1]+=q*cy;g[c+2]+=q*cz
+      g[d]+=q*dx;g[d+1]+=q*dy;g[d+2]+=q*dz
+      const value=(.5*k*log-mu)*log-1.5*mu
       if(!Number.isFinite(value))return Infinity
       energy+=value
     }
@@ -233,10 +267,10 @@ export function tissueMesh(nodes,cells){
     // A depth-controlled tool (like a fixed bone node) carries a
     // constraint reaction, not an error on a free degree of freedom.
     let minJ=Infinity,maxJ=0,final=0,residual=inverse[n]?Math.abs(grad[n]):0
-    for(const t of tetrahedra){
-      const j=volume(p,t.a,t.b,t.c,t.d)/t.rest
+    for(let i=0;i<count;i++){
+      const j=determinant(p,corners[4*i],corners[4*i+1],corners[4*i+2],corners[4*i+3])/dets[i]
       minJ=Math.min(minJ,j);maxJ=Math.max(maxJ,j)
-      final+=Math.abs(t.rest)*j/6
+      final+=Math.abs(dets[i])*j/6
     }
     const displacement=result.x.slice(0,n),velocity=new Float64Array(n)
     for(let i=0;i<n;i++){
@@ -246,5 +280,5 @@ export function tissueMesh(nodes,cells){
     return {displacement,velocity,positions:p,contact:report,steps:result.steps,
       residual,minJ,maxJ,volume:final/initial,energy:result.energy}
   }
-  return {solve,rest,tetrahedra,edges,prepare,internal}
+  return {solve,rest,cellCount:count,prepare,internal}
 }

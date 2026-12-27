@@ -123,10 +123,14 @@ export function surfaceModes(t,a,b,{paths:rows,peaks}){
   const back=smooth(.12,-.53,b)
   function head([x,z,w,d],peak){
     const u=x/Math.hypot(x,z)
-    return back*bell((a-u)/(.205+.66*w))*bell((t-peak)/.173)*d/.32
+    const i=(a-u)/(.205+.66*w),j=(t-peak)/.173
+    const h=back*bell(i)*bell(j)*d/.32
+    // The crest and shoulders integrate to zero on a flat chart.
+    // The area projection handles the actual curved surface.
+    return [h,h*(1-1.5*i*i-.5*j*j)]
   }
-  const inner=head(medial,peaks.medial)
-  const outerHead=head(lateral,peaks.lateral)
+  const [inner,innerRim]=head(medial,peaks.medial)
+  const [outerHead,outerRim]=head(lateral,peaks.lateral)
   const seam=(medial[0]+medial[2]+lateral[0]-lateral[2])*.5
   const cleft=back*bell((a-seam)/.21)*bell((t-peaks.lateral-.027)/.15)
   const waist=back*bell((t-.01*rows.medial[0][0]-.001)/.139)
@@ -134,7 +138,8 @@ export function surfaceModes(t,a,b,{paths:rows,peaks}){
   const sole=flank*bell((t-peaks.soleus)/.157)*soleus[2]/.72
   const crest=anterior[0]/Math.hypot(anterior[0],anterior[1])
   const front=smooth(.09,.69,b)*bell((t-calfPeaks.anterior)/.25)
-  const tibial=front*bell((a-crest)/(.184+.74*anterior[2]))
+  const across=(a-crest)/(.184+.74*anterior[2])
+  const tibial=front*bell(across)
   const ridge=outer[1]/Math.hypot(outer[0],outer[1])
   const fibular=smooth(.38,.88,a)*bell((b-ridge)/(.24+.8*outer[3]))*bell((t-.557)/.211)
   // The narrow cord fans out at the aponeurosis. Two shallow gutters
@@ -157,8 +162,43 @@ export function surfaceModes(t,a,b,{paths:rows,peaks}){
   const fan=(t-rows.soleus[0][0]*.01)
   const apron=back*bell((fan-.18)/.159)*bell((Math.abs(a)-.36-1.28*fan)/.257)
   const groove=smooth(.47,.88,a)*bell((b+.40-.33*(t-.42))/.205)*bell((t-.463)/.27)
+  // The proximal belly curls up to the fibular neck. The shorter
+  // distal belly runs behind it into the retromalleolar channel.
+  // Resolve the moving shoulders here, not a second solid volume.
+  const outside=smooth(.43,.86,a)
+  const track=b-ridge
+  const longus=outside*bell((t-.666)/.184)*
+    (bell((track-.035)/.292)-.62*bell((track+.37)/.213)-.47*bell((track-.45)/.23))
+  const brevis=outside*bell((t-.409)/.159)*
+    (bell((track+.084)/.265)-.59*bell((track+.457)/.194)-.47*bell((track-.295)/.21))
+  // First-order roll of the shared border. Moving the crest between
+  // the two bellies exchanges the shoulders instead of inflating both.
+  const acrossSide=track/.254
+  const rock=outside*bell((t-.542)/.189)*acrossSide*bell(acrossSide)
+  const turn=b+.12+.29*smooth(.397,.11,t)
+  const ankle=outside*bell((t-.215)/.118)*(bell(turn/.189)-.57*bell((turn-.26)/.166)-.46*bell((turn+.27)/.153))
   const shaft=front*bell((a-crest+.33)/.21)
+  // First-order sliding border: the derivative of a soft ridge lets
+  // the lip travel with the insertion without resampling the skin.
+  // Opposite slopes above and below keep a plane, not another belly.
+  const u=border/.066
+  const slope=2.7*back*bell((Math.abs(a)-.57)/.41)*bell(u)
+  const gap=Math.abs(a+.023)
+  // Shortening brings the shoulders up, one on each side of the
+  // central seam. Keep the separation broad at the proximal end.
+  const roll=2*(inner*(t-peaks.medial)+outerHead*(t-peaks.lateral))/.173**2
+  const ray=(a-crest)/.19
+  // Roll both flanks into the active tibialis anterior. A second front
+  // weight confines the excursion to the belly, clear of the ankle.
+  const belly=tibial*front*(1-2*across*across)
   const activeModes={
+    innerRim,outerRim,
+    lip:slope*u+1.17*(inner+outerHead)-.68*cleft-.72*waist,
+    shift:roll-slope*(1-2*u*u)/.066,outerMix:side,
+    channel:back*smooth(.44,.31,t)*(bell(gap/.24)-.8*bell((gap-.46)/.19)),
+    tibial:.98*tibial-.79*shaft,
+    strap:smooth(.52,.25,t)*smooth(.16,.69,b)*bell(ray)*(1-1.7*ray*ray)+2*belly,
+    fibular:.92*fibular-.81*groove,longus,brevis,rock,ankle,
     inner:.091*inner-.047*cleft+.054*rim*(1-side),
     outer:.083*outerHead-.047*cleft+.054*rim*side,
     deep:.069*sole-.018*waist+.048*apron-.019*groove,

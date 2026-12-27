@@ -1,5 +1,6 @@
 import {launcher,saveAs,unsavedChanges} from './nixie/project-dialogs.js'
 import {bundle,readProject,needsPrivateCopy,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory} from './storage.js'
+import {savedEngine} from './studio-presets.js'
 import {engineFor,openPreset} from './runtime.js'
 import {resetPoint} from './reset.js'
 import {thumbnail} from './photo.js'
@@ -254,6 +255,7 @@ export function projectWorkspace(ctx){
     assistantSignal?.throwIfAborted()
     if(session===active)return true
     const next=session.parked
+    savedEngine(next.state)
     if(!closing&&ctx.hairPreview)throw Error('Apply or leave the hairstyle preview before switching projects.')
     if(!closing&&!ctx.clothing.confirmReplace())return false
     autosave.cancel()
@@ -286,7 +288,7 @@ export function projectWorkspace(ctx){
   function switchTo(session,assistantSignal){
     if(session===active)return true
     if(!sessions.includes(session))return false
-    return ctx.task('Switching project…',()=>switchSession(session,false,assistantSignal))
+    return ctx.task('Switching project…',()=>switchSession(session,false,assistantSignal),assistantSignal)
   }
   function open(row,assistantSignal){
     const {fresh,file,id,preset,external,community,folderId=projectStore.id}=row
@@ -302,7 +304,7 @@ export function projectWorkspace(ctx){
         ctx.saved=await listProjects()
         const item=ctx.saved.find(saved=>saved.id===id)
         if(!item)throw Error('Browser save unavailable. Refresh the project list.')
-        const state=normalizeProject(item.state,(await engineFor(item.state.engine)).library)
+        const state=normalizeProject(item.state,(await engineFor(savedEngine(item.state))).library)
         return activate({state,id})
       }
       if(community){
@@ -311,7 +313,7 @@ export function projectWorkspace(ctx){
         const state=normalizeProject(item.state,(await engineFor('epic')).library)
         return activate({state,tab:'Body',sub:'Params'})
       }
-      const engine=row.engine||ctx.s.engine
+      const engine=Object.hasOwn(row,'engine')?savedEngine(row):ctx.s.engine
       const state=await openPreset(preset,engine,(await engineFor(engine)).library,{onWarning:message=>ctx.notify(message,true)})
       if(fresh){
         const used=new Set(projects().map(p=>p.name))
@@ -319,7 +321,7 @@ export function projectWorkspace(ctx){
         for(let i=2;used.has(state.name);i++)state.name='Untitled '+i
       }
       return activate({state,fresh,tab:'Body',sub:'Params'})
-    })
+    },assistantSignal)
   }
   const fresh=()=>open({fresh:true})
   function show(closed=false){

@@ -25,11 +25,24 @@ export function corrector(cage,{modes,free,M,n},material){
       if(p<0)continue
       force[p]=g[3*j];force[p+1]=g[3*j+1];force[p+2]=g[3*j+2]
     }
+    // Interleave independent modal projections. One force stream;
+    // the summation order inside each projection is unchanged.
+    let i=0
+    for(;i+3<n;i+=4){
+      const a=modes[i],b=modes[i+1],c=modes[i+2],d=modes[i+3]
+      let x=0,y=0,z=0,w=0
+      for(let j=0;j<force.length;j++){
+        const f=force[j]
+        x+=f*a[j];y+=f*b[j];z+=f*c[j];w+=f*d[j]
+      }
+      gradient[i]=x;gradient[i+1]=y;gradient[i+2]=z;gradient[i+3]=w
+    }
+    for(;i<n;i++)gradient[i]=dot(force,modes[i])
     for(let i=0;i<n;i++){
       let dynamic=0
       for(let j=0;j<n;j++)dynamic+=M[n*i+j]*q[j]
       dynamic*=inertia
-      gradient[i]=dot(force,modes[i])+dynamic-external[i]
+      gradient[i]=gradient[i]+dynamic-external[i]
       energy+=q[i]*(.5*dynamic-external[i])
     }
     if(tool){

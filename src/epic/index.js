@@ -5,6 +5,7 @@ import {updateHelpers} from './bind.js'
 import {fitSections} from '../survey/sections.js'
 import {applySurveyCorrection} from "../survey/correct.js"
 import {createExtremities} from '../extremities/index.js'
+import {attachSoles,fittedSoles} from './soles.js'
 import {applyLowerLeg,finishKnees,shapeCalves} from '../extremities/lower-leg.js'
 import {footResidualRevision} from '../extremities/foot-residual.js'
 import {controlsFor} from '../extremities/controls.js'
@@ -37,6 +38,7 @@ export async function loadEpic(options={}){
   // Current profiles arrive from readEpic with one connected surface.
   const display=data.surfaceFlow===1?surfaceFlow(data):null
   if(display)display.topology=topology(data.vertexCount,display.triangles)
+  attachSoles(data,display)
   data.poseSkin=poseSkin
   const fitter=createShape(data),pose=stanceSolver(data,createPoser(data)),refine=createSculptor(data),clean=createBindCleanup(data)
   const {ranges,controls,rangeTable}=createRanges(data,fitter)
@@ -151,6 +153,6 @@ export async function loadEpic(options={}){
   }
   if(options.native??(!options.bytes&&typeof window!=='undefined'))await enableReference()
   options.onProgress?.(1)
-  return {...data,...display,engine:'epic',presets,poses,controls,evaluate,designRest,fitter,ranges,rangeTable,enableHead,enableReference,get native(){return native},get nailMask(){return digits.nailMask},
+  return {...data,...display,solesForSkin:fittedSoles,engine:'epic',presets,poses,controls,evaluate,designRest,fitter,ranges,rangeTable,enableHead,enableReference,get native(){return native},get nailMask(){return digits.nailMask},
     get head(){return head}}
 }

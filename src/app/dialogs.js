@@ -8,6 +8,7 @@ import {isRigged} from '../rig/schema.js'
 import {$,all,div,h,span,attr,icon,button,tool,select,info,titleRow,download,slug,readFile} from './ui.js'
 import {engines,faceSettings} from './models.js'
 import {stateFor} from './runtime.js'
+import {savedEngine} from './studio-presets.js'
 import {sharedKey,draftKey,openFaceDocument,applyFace,faceDocument,faceJSON} from '../precision/document.js'
 
 import {presetChoices} from './preset-parts.js'
@@ -172,6 +173,7 @@ export function bindDialogs(ctx){
     main.append(info('Changing engines opens a new project. Select this project’s tab to return.'))
   }
   ctx.importPrecision=async json=>{
+    savedEngine(json)
     if(ctx.s.engine!=='epic')throw Error('Open a MetaHuman body first.')
     await ctx.body.head.enableCreator()
     const doc=await openFaceDocument(json,ctx.body.head)

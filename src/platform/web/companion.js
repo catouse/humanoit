@@ -17,6 +17,7 @@ const features={
   wizard:['New Human','Generating images sends references to Google. Optional scans send approved views to Tripo. Both can incur charges.'],
   keys:['Provider settings','Companion stores your API keys on this computer. Generating with Google, Meshy or Tripo can incur charges.'],
   hair:['Hair generation','SAFE-Hair processes portraits on this computer. Nano Banana sends your prompt and any reference image to Google. Meshy sends the selected image to Meshy. These services can incur charges.'],
+  motion:['Motion prompts','Companion passes your prompts to a motion provider that you run on this computer. They are not sent to a Humanoit server.'],
   lips:['Lip texture generation','Companion uses your local settings. Generating a texture sends the chart to Google and can incur charges.'],
   mcp:['AI assistant (MCP)','Companion includes the local MCP server and its guide. You choose which assistant can control this tab.']
 }
@@ -24,6 +25,7 @@ const routes={
   cloth:['/api/clothing/bake'],garment:['/api/clothing/nedo/garment'],voice:['/api/voice/bake'],
   wizard:['/api/humanoit/wizard/generate','/api/humanoit/wizard/scan','/api/humanoit/wizard/poll'],
   projects:['/api/humanoit/projects','/api/humanoit/projects/hairstyles'],
+  motion:['/motion-prompt/status','/motion-prompt/motions'],
   keys:['/api/humanoit/keys'],lips:['/api/forma-lips/status','/api/forma-lips/height'],
   hair:['/api/forma-hair/status','/api/forma-hair/concept','/api/forma-hair/shape','/api/forma-hair/poll',
     '/api/forma-hair/safe-start','/api/forma-hair/safe-poll','/api/forma-hair/safe-setup']
@@ -180,24 +182,28 @@ export function createConnection(){
   }
   async function status(key,signal,{probe=false}={}){
     if(access.needed)return {}
+    // Prompts are part of the connection answer. Older versions reject a
+    // request that names them.
+    const asked=key==='motion'?'connection':key
     const previous=grant
-    const timeout=AbortSignal.timeout(previous&&!['packages','connection'].includes(key)?45000:2500)
+    const timeout=AbortSignal.timeout(previous&&!['packages','connection'].includes(asked)?45000:2500)
     try{
-      const result=await send('/v1/status?feature='+key,previous?.token,{signal:AbortSignal.any([timeout,signal])})
+      const result=await send('/v1/status?feature='+asked,previous?.token,{signal:AbortSignal.any([timeout,signal])})
       const data=result.ok?await result.json():null
       if(previous!==grant||signal.aborted||access.needed)return {}
       if(result.status!==401&&(data?.service!=='humanoit-companion'||data.protocol!==1))throw Error()
       supportsRemember=data?.supportsRemember===true
       if(previous&&data?.paired===true){
-        const feature=data.capabilities?.[key]
+        const feature=data.capabilities?.[asked]
         if(typeof feature?.available!=='boolean')throw Error()
-        const changed=!services.connection||JSON.stringify(services[key])!==JSON.stringify(feature)
+        const changed=!services.connection||JSON.stringify(services[asked])!==JSON.stringify(feature)
         services.connection??={available:true}
-        services[key]=feature
+        services[asked]=feature
         // Older versions, and any Companion without a configured folder,
         // simply omit it. Never probe for the service separately.
-        if(key==='connection'){
-          const {projects}=feature
+        if(asked==='connection'){
+          const {projects,motion}=feature
+          services.motion={available:true,api:motion??0}
           if(/^companion-[a-f0-9]{16}$/.test(projects))services.projects={available:true,folder:projects}
           else delete services.projects
         }
@@ -271,7 +277,7 @@ export function createConnection(){
     if(!Object.hasOwn(features,key)||signal?.aborted)return false
     // Wizard permissions survive reloads, but the capability cache does not.
     // Allow a status check with an existing grant, never a silent new pairing.
-    if(!interactive&&!enabled(key)&&!['packages','connection','mcp','wizard'].includes(key))return false
+    if(!interactive&&!enabled(key)&&!['packages','connection','mcp','wizard','motion'].includes(key))return false
     await Promise.all([restore(),access.ready])
     if(signal?.aborted)return false
     if(grant&&!validGrant(grant)){

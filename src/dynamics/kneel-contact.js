@@ -122,13 +122,32 @@ function sheet(rows){
   return out
 }
 
-function compress(p,vertices,sign,z,patch){
+// Suppress heel relief in the last grid pitch before contact. The
+// load-weighted separator can jump when the first row takes weight;
+// sample the facing skin directly and fade to zero at empty cells.
+function reliefMask(upper,w,x,y,j,t){
+  const i=Math.floor(x),s=x-i
+  function row(r){
+    if(r<0||r*w>=upper.length)return 0
+    const q=r*w+i
+    const a=i<0?0:fade(1-(upper[q]-y)/pitch)
+    const b=i+1>=w?0:fade(1-(upper[q+1]-y)/pitch)
+    return a+(b-a)*s
+  }
+  return (1-t)*row(j)+t*row(j+1)
+}
+
+function compress(p,vertices,sign,z,patch,seatMask,upper,w){
   const line=sheet(patch.rows)
   const peak=[0,0]
   for(let part=0;part<2;part++){
     const direction=part?1:-1
     for(const k of vertices[part]){
       const u=(z-p[k+2])/pitch-.5,j=Math.floor(u),t=u-j
+      if(!part&&seatMask){
+        const col=sign*p[k]/pitch-.5
+        if(col>=-1&&col<w)seatMask[k/3]=reliefMask(upper,w,col,p[k+1],j,t)
+      }
       const a=line[j],b=line[j+1]
       if(!a||!b)continue
       const y=a.y+(b.y-a.y)*t,x=a.x+(b.x-a.x)*t
@@ -174,17 +193,20 @@ export function bindKneel(body,rest,side){
   const w=Math.ceil((Math.abs(rest.joints[hip])+length*.55)/pitch),h=Math.ceil(1.28*length/pitch)
   const lower=new Float32Array(w*h),upper=new Float32Array(w*h)
   const shin=new Float32Array(w*h),quad=new Float32Array(w*h)
-  return function contact({positions:p,joints},compliance=1,apply=false,braced=false,stiffness=1){
+  return function contact({positions:p,joints,seatMask},compliance=1,apply=false,braced=false,stiffness=1){
     const z=joints[knee+2]
     raster(p,faces[0],lower,true,w,h,sign,z,apply?shin:null)
     raster(p,faces[1],upper,false,w,h,sign,z,apply?quad:null)
     const patch=kneelPatch(lower,upper,w,h,length,compliance,braced,padding,stiffness)
     if(apply){
       for(const [j,r] of patch.rows.entries())if(r.force){
-        r.calf=stretch(lower,shin,j,w,r.plane,-1)
-        r.thigh=stretch(upper,quad,j,w,r.plane,1)
+        // A tilted strip can already cross its mean plane at first
+        // touch. Bring in lateral spread over one cell of indentation.
+        const blend=fade(r.max/pitch)
+        r.calf=blend*stretch(lower,shin,j,w,r.plane,-1)
+        r.thigh=blend*stretch(upper,quad,j,w,r.plane,1)
       }
-      compress(p,vertices,sign,z,patch)
+      compress(p,vertices,sign,z,patch,seatMask,upper,w)
     }
     return patch
   }

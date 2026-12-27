@@ -1,3 +1,4 @@
+import {fittedHead} from '../head/performance.js'
 import {surfaceCoordinate} from '../epic/bind.js'
 import {restoreHeadFrame} from '../head/projection.js'
 import {poseTorso,shapeTorso} from '../epic/torso.js'
@@ -139,7 +140,7 @@ function fillHead(b,baseline,rig,lookup,p,exact){
 
 function stateOptions(s,prior){
   if(!s)return {source:'neutral',prior,reference:true,detail:{}}
-  return structuredClone({reference:s.reference,source:s.preset,blend:s.blend,detail:activeDetail(s),prior:s.prior,head:s.head,digits:s.digits,solved:s.solved,sourceRaw:s.sourceRaw,clean:s.custom!==false&&s.clean,scale:s.scale})
+  return structuredClone({reference:s.reference,source:s.preset,blend:s.blend,detail:activeDetail(s),prior:s.prior,head:fittedHead(s),digits:s.digits,solved:s.solved,sourceRaw:s.sourceRaw,clean:s.custom!==false&&s.clean,scale:s.scale})
 }
 function maxError(a,b){
   let e=0

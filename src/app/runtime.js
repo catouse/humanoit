@@ -250,7 +250,7 @@ export function bindRuntime(ctx){
       }
     }
     if(live&&blendPreview.plan===ctx.layers){
-      return calculate({evaluate:(_,id,opts)=>blendPreview.render(last.sources,id,opts)},s)
+      return calculate({contactBody:ctx.runtime.root,evaluate:(_,id,opts)=>blendPreview.render(last.sources,id,opts)},s)
     }
     const result=blended()
     ctx.activeFile=result

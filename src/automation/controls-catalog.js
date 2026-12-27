@@ -1,3 +1,4 @@
+import {ageControl,ageOf,setAge} from '../character/age.js'
 import {poseJoints,poseLocked} from './pose.js'
 import {forgetEstimate} from '../app/fit-targets.js'
 import {sculptOffsets} from '../app/sculpt-offsets.js'
@@ -174,6 +175,7 @@ export function controlCatalog(ctx,changes=[]){
       s.targets[id]??(m.creatorValues||m.values)[id],v=>{s.targets[id]=v;forgetEstimate(s,id)},!!(locked||ctx.fixed||c.diagnostic))
   }
   if(s.engine==='epic'){
+    if(!ctx.fixed)add('body','Adult shape',ageControl,ageOf(s),v=>setAge(s,v))
     const poseReadOnly=poseLocked(ctx)||!!s.poseOffsets
     // Base stance only. Joint rotations stay, so a fitted T keeps its corrections.
     add('pose','Stance',{id:'t',label:'Full-strength T stance (0 returns to relaxed)',min:0,max:1},
@@ -381,7 +383,8 @@ export function setControls(ctx,changes,{resetFit=false}={}){
   }
   const state=ctx.s
   resetFit||=changes.some(({id})=>id.startsWith('identity.'))
-  const measure=resetFit||changes.some(({id})=>id.startsWith('body.'))
+  // Age modifies the fitted shape, never the native measurement targets.
+  const measure=resetFit||changes.some(({id})=>id.startsWith('body.')&&id!=='body.age')
   ctx.edit(()=>{for(const write of writers)write()},'commit',{panel:true,measure,resetFit})
   // The editor restores a fresh state object on failed or rig-locked edits.
   if(ctx.s!==state)throw new CommandError('The editor rejected this batch. Check the rig and active constraints.')

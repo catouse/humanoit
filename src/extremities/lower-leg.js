@@ -68,7 +68,8 @@ export function lowerLegDrive(bind,frame,load,support){
   const anterior=unit(reach*(1-.3*Math.min(weight,1))-.18*push)
   const lateral=unit(.45*effort+.38*transfer+.16*reach)
   const achilles=unit(.49*gastro+.51*soleus)
-  return {gastro,soleus,anterior,lateral,achilles,flex,lift,reach}
+  const free=smooth(2.49,1.61,frame.flexion-bind.flexion)
+  return {gastro,soleus,anterior,lateral,achilles,flex,lift,reach,free}
 }
 
 // Use the same immutable heel / arch / forefoot boundaries as plantarBinding.
@@ -127,13 +128,16 @@ function calfExcursion(rest,basis,section,ids,heel){
 // skin and the joints that define this side's frame and insertions.
 function snapshot(array,indices,stride){
   if(!array)return other=>!other
-  const values=new Float64Array(indices.length*stride)
-  for(let i=0;i<indices.length;i++)for(let j=0;j<stride;j++)values[i*stride+j]=array[indices[i]*stride+j]
+  // Flatten sparse runs once. This guard is hot on both the calf and
+  // knee passes, but the rest buffers may be edited in place.
+  const offsets=new Uint32Array(indices.length*stride),values=new Float64Array(offsets.length)
+  for(let i=0,k=0;i<indices.length;i++)for(let j=0;j<stride;j++,k++){
+    offsets[k]=indices[i]*stride+j
+    values[k]=array[offsets[k]]
+  }
   return other=>{
     if(!other)return false
-    for(let i=0;i<indices.length;i++)for(let j=0;j<stride;j++){
-      if(values[i*stride+j]!==other[indices[i]*stride+j])return false
-    }
+    for(let i=0;i<offsets.length;i++)if(values[i]!==other[offsets[i]])return false
     return true
   }
 }
@@ -191,23 +195,27 @@ function bindLeg(body,rest,index){
     const u=(x-cx)/rx,w=(z-cz)/rz,r=Math.hypot(u,w)
     if(r<.2)continue
     const a=u/r,b=w/r
-    const edge=smooth(.085,.24,t)*smooth(.94,.8,t)*smooth(.153,.2,anchor[k+1])
-    const size=edge*Math.min(rx,rz)
+    const fade=smooth(.085,.24,t)*smooth(.94,.8,t)*smooth(.153,.2,anchor[k+1])
+    const radius=Math.min(rx,rz),size=fade*radius
+    // Use the same nominal skin radius as the solid's pressure patch.
+    // On slender sections, scale surface detail with girth. Match the
+    // length-based scale and its slope at the transition.
+    const r0=Math.min(1,radius/(.115*length))
+    const relief=r0*(1+r0*(1-r0))
     const {staticModes,activeModes}=surfaceModes(t,a,b,layout)
+    // The thin strap reaches below the belly fade; stop clear of
+    // the ankle seam, even on a short shin.
+    activeModes.ankle*=relief*smooth(.153,.173,anchor[k+1])*smooth(.09,.177,t)
     const weights=staticModes.map(x=>x*size)
     const height=(t-.38)/.24
     const belly=smooth(.22,-.7,b)*smooth(.24,.54,t)*smooth(.933,.724,t)
     const cover=padded?v.fromArray(rest.positions,k).sub(pad.fromArray(p,k)):null
-    points.push({k,t,a,b,weights,activeModes,size,edge,belly,flux:0,fill:size*belly*.03,
+    points.push({k,t,a,b,weights,activeModes,size,fade,margin:relief*fade,belly,nx:0,ny:0,nz:0,flux:0,fill:size*belly*.03,mark:0,lift:0,
       padX:cover?.dot(out),padZ:cover?.dot(front),
       balance:size*smooth(.82,-.18,b)*(.26+.74*Math.exp(-height*height))})
   }
   // Subtract each mode's first-order volume change in the character's
   // actual mesh, not by vertex count (ankle samples are much denser).
-  for(const pt of points){
-    pt.fade=smooth(.085,.24,pt.t)*smooth(.94,.8,pt.t)*smooth(.153,.2,anchor[pt.k+1])
-    pt.nx=pt.ny=pt.nz=0
-  }
   const fields=new Map(points.map(pt=>[pt.k,pt]))
   if(!points.length)return
   const sum=points[0].weights.map(()=>0)

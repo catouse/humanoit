@@ -430,3 +430,26 @@ test('arm pose batches keep other axes, respect locks and label manual target ed
   assert.throws(()=>call('set_controls',{changes}),/locked/)
   assert.equal(ctx.undo.length,1)
 })
+
+test('adult age preserves the solved fit and follows identity locks and undo',()=>{
+  const {ctx,call}=editor(),id='body.age'
+  Object.assign(ctx.s,{solved:[1,2],targets:{0:170},layers:[{}]})
+  const read=()=>call('list_controls',{ids:[id]}).controls[0]
+  const write=value=>call('set_controls',{changes:[{id,value}]})
+  assert.deepEqual(read(),{id,label:'Age',group:'Adult shape',min:20,max:80,step:1,unit:'yr',value:30,readOnly:false})
+  for(const invalid of [19,50.5,81])assert.throws(()=>write(invalid),CommandError)
+  write(70)
+  assert.equal(read().value,70)
+  assert.equal(ctx.options.measure,false)
+  assert.equal(ctx.options.resetFit,false)
+  assert.deepEqual(ctx.s,{...ctx.undo[0],detail:{age:70}})
+  ctx.s=ctx.undo.pop()
+  assert.equal(read().value,30)
+  call('set_controls',{changes:[{id,value:60},{id:'body.0',value:166}]})
+  assert.equal(ctx.options.measure,true)
+  ctx.s.rig={version:1,mode:'joints'}
+  assert.equal(read().readOnly,true)
+  assert.throws(()=>write(20),/locked/)
+  ctx.fixed=true
+  assert.throws(()=>write(20),/Unknown slider/)
+})

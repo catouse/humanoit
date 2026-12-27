@@ -15,6 +15,7 @@ import {keyDiskScale} from './key-disk.js'
 import {studioLook} from './fabric.js'
 import {createWire} from './wire.js'
 import {fitGate,readOptics} from './optics.js'
+import {graphicsRecovery} from './graphics-recovery.js'
 import {qualityPipeline} from './quality-pipeline.js'
 
 // OrbitControls can move the target without emitting change until it has
@@ -72,11 +73,15 @@ export function syncComparisonPipeline(reference,appearance,pipeline){
   }
 }
 
-export async function createStage(host,body,{panOnDrag=false}={}){
+export async function createStage(host,body,{panOnDrag=false,safeGraphics=false,onGraphics}={}){
   const scene=new T.Scene()
   let camera=new T.PerspectiveCamera(20,1,.012,80)
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  const renderer=new T.WebGLRenderer({antialias:!safeGraphics,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
+  renderer.setPixelRatio(safeGraphics?1:Math.min(devicePixelRatio,2))
+  let quality,safeMaterial,ready=false
+  const graphics=onGraphics&&graphicsRecovery(renderer,{
+    safe:safeGraphics,report:onGraphics,cancel:()=>quality?.cancel(),redraw:render
+  })
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.setClearColor(0x000000,0)
@@ -86,7 +91,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     ribbons.restore()
     materials.restore()
   }
-  const quality=qualityPipeline(renderer,restorePass)
+  quality=qualityPipeline(renderer,restorePass)
   const detail=previewGeometry(()=>render())
   quality.stats.geometry=detail.stats
   host.appendChild(renderer.domElement)
@@ -110,7 +115,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   figure.surface.material.addEventListener('bodytexture',()=>render())
   const seat=studioSeat(body)
   scene.add(figure.group,wire.lines,seat.group)
-  let state,appearance,ready=false,reference=null,sequence=0
+  let state,appearance,reference=null,sequence=0
   let pipeline,pipelineDraft
   function previewPipeline(draft){
     pipelineDraft=draft
@@ -128,6 +133,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   }
   // Include each temporal quality sample, after camera and skull transforms.
   scene.onBeforeRender=(renderer,scene,camera)=>{
+    if(safeMaterial&&scene.overrideMaterial===safeMaterial)return
     quality.stats.tearSize=tearDetail(camera,quality.stats.height||renderer.domElement.height,orbit.getDistance())
     if(!quality.capture)detail.prepare(renderer,scene,camera)
     if(scene.overrideMaterial)return
@@ -233,8 +239,39 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     }
   }
   let preview=null,orbitFrame=0,lastFloor=0
+  // A lower resolution alone still compiles the shaders that may have
+  // failed. Use one unlit material for this draw only, with no shadow maps,
+  // offscreen buffers or temporal passes. Leave the actual scene intact.
+  function simplePreview(lens,studioOnly){
+    quality.cancel()
+    renderer.shadowMap.enabled=false
+    if(renderer.getPixelRatio()>1)renderer.setPixelRatio(1)
+    safeMaterial??=new T.MeshMatcapMaterial({side:T.DoubleSide})
+    const before=scene.overrideMaterial
+    const hidden=[]
+    try{
+      // Transparent overlays, hair cards and procedural ribbons need their
+      // own shaders. Their raw triangles would cover the eyes or face.
+      scene.traverseVisible(obj=>{
+        const m=obj.material
+        if(obj.isMesh&&(obj.userData.fiberLayer||!obj.geometry.attributes.normal||m.transparent||m.alphaTest>0)){
+          hidden.push(obj)
+          obj.visible=false
+        }
+      })
+      scene.overrideMaterial=safeMaterial
+      const stats=quality.stats
+      stats.width=renderer.domElement.width;stats.height=renderer.domElement.height
+      stats.samples=1;stats.processing=false
+      if(preview&&!studioOnly)preview()
+      else renderer.render(scene,lens)
+    }finally{
+      scene.overrideMaterial=before
+      for(const obj of hidden)obj.visible=true
+    }
+  }
   function render({studioOnly=false}={}){
-    if(!ready)return
+    if(!ready||graphics?.blocked)return
     if(orbitFrame){cancelAnimationFrame(orbitFrame);orbitFrame=0}
     syncProjection()
     if(cropDepth)syncCrop()
@@ -253,7 +290,8 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     const restoreFibers=studioOnly?suspendFiberInspection(figure,reference?.figure):null
     lens.userData.studioViewport=!studioOnly
     try{
-      if(preview&&!studioOnly){quality.cancel();preview()}
+      if(graphics?.safe)simplePreview(lens,studioOnly)
+      else if(preview&&!studioOnly){quality.cancel();preview()}
       else quality.draw(scene,lens,orbit,pipeline.look,studioOnly)
     }finally{restoreFibers?.();restore?.();lens.userData.studioViewport=true}
     for(const fn of onRender)fn()
@@ -339,7 +377,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     const topology=createWire(body,other.mesh)
     const next={figure:other,model,look,floor:shadow,wire:topology,caption,stature:model.values[body.engine==='epic'?0:'height']}
     syncComparisonPipeline(next,appearance??look,pipeline??resolvePipeline(look,pipelineDraft))
-    shadow.refresh(other.geometry)
+    if(!graphics?.safe&&!graphics?.blocked)shadow.refresh(other.geometry)
     shadow.surface.uniforms.deep.value=floor.surface.uniforms.deep.value
     scene.add(other.group,topology.lines)
     reference=next
@@ -381,7 +419,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
       render()
       return
     }
-    quality.apply(look)
+    if(!graphics?.safe&&!graphics?.blocked)quality.apply(look)
     figure.update(m,look)
     wire.update(look.shade==='wire',look.wireShading)
     const mood=light.setMood(look.light,look)
@@ -399,7 +437,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     if(reference)reference.floor.floor.visible=floor.floor.visible
     // A local edit above the ground leaves the contact patch alone.
     // Keep the main shadow live and refresh ground contact on release.
-    if(!look.fixedGround)lastFloor=updateFloorShadow(floor,figure.geometry,m,lastFloor,performance.now(),figure.group)
+    if(!look.fixedGround&&!graphics?.safe&&!graphics?.blocked)lastFloor=updateFloorShadow(floor,figure.geometry,m,lastFloor,performance.now(),figure.group)
     renderer.shadowMap.needsUpdate=true
     ready=true
     if(fit)frame()
@@ -437,6 +475,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     get pipeline(){return pipeline},previewPipeline,previewBackdrop,
     get baseDistance(){return baseDistance},get model(){return state},get look(){return appearance},get reference(){return reference},
     dispose(){
+      graphics?.dispose();safeMaterial?.dispose()
       viewport?.classList.remove('camera-gate');host.style.removeProperty('--gate')
       materials.dispose();seat.dispose();cancelAnimationFrame(orbitFrame);detail.dispose();quality.dispose();clearComparison();wire.dispose();observer.disconnect();orbit.dispose();figure.dispose();floor.destroy();light.dispose();renderer.dispose();renderer.domElement.remove()}}
 }

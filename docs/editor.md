@@ -6,6 +6,12 @@ Start with [Run locally](../README.md#run-locally). This walkthrough uses the Pe
 
 Choose **New Project** to load Petite. Once the character appears, you can edit the body and face. The browser caches verified files for future visits. If the character fails to load, check the local preview server and choose **Try again**.
 
+If the viewport freezes or stays blank, check **Safe graphics** in the launcher before choosing a project or template. The [safe Petite preview](https://humanoit.dev/editor?preset=asian&graphics=safe) starts with a fresh character. For a local editor, add `?preset=asian&graphics=safe` to the editor address.
+
+Safe graphics uses a simple, untextured preview without shadows or post-processing. Transparent details and some hair are hidden. The preview also affects viewport images and thumbnails. It leaves your project's materials and quality settings intact. To return to the full preview, save your work and reopen the project from the launcher with **Safe graphics** unchecked.
+
+If the browser loses its graphics context, the editor waits for the browser to restore it and tries the simple preview. A failed shader can also trigger this fallback. Save your changes before closing the tab, especially if the preview pauses again.
+
 For tools that run on your computer, see [Companion setup](companion.md#first-use). The connection prompts below apply when using those tools.
 
 | If you see… | Try this |
@@ -65,6 +71,16 @@ With **Face fidelity** on, the standard head aims each eye separately so the eye
 
 **Release** keeps the expression. Editing gaze manually, undoing or loading a project releases the point. The project saves the eye pose. Idle and cursor motion remain independent preview effects.
 
+## Adjust chest volume independently
+
+In **Body → Params → Upper Torso → Breasts**, raise **Flat chest** to reduce volume without changing **Masculine/Feminine**. Try 50% first and check the side view. At 100% the surface follows the rib cage and the soft tissue motion fades out. If the chest is already flatter, it stays as it is. Choose **Left** or **Right** for an asymmetric edit. Return to 0% to recover the other shape settings.
+
+## Adjust adult age
+
+Open **Body → Params → Adult shape → Age** on an editable Humanoit body. The slider runs from 20 to 80 years. At 30 you see your original shape. The age setting adjusts facial tissue, lips, nose, ears, waist and posture. You can still fine-tune individual features. Switch to **Clay** to inspect the geometry without skin maps.
+
+Save the project to keep the age editable. GLB and OBJ include the fitted shape. In MCP, set `body.age` to a whole number of years.
+
 ## Shape a face in three views
 
 For a realistic close-up, [start with a stubble portrait](face-fidelity.md) and follow the face through grooming, skin detail, expression tests and export.
@@ -99,7 +115,7 @@ On a character using the installed character package, open **Hands → Shape →
 
 1. Set the bend locations and lengths under the individual finger names. Reduce **Shaft width** to narrow the spaces between joints. Adjust **PIP width** at the middle joint and **DIP width** at the last one. The thumb has one IP joint.
 2. Open **Hands → Measure** to compare the joint and shaft widths on the neutral mesh. A ratio of 1.14 means the joint is 14% wider. Selecting a measurement draws its guide on the posed hand. The CSV uses millimetres for widths.
-3. Under **Nails**, enable **Raised fingernails**. Set the overall free edge, taper, curvature and finish, then refine each digit separately. **Plate width adjustment** changes the shell without resizing the fingertip. Tilting the plate rolls its sides around the growth axis.
+3. Under **Nails**, enable **Raised fingernails**. Set the overall free edge, taper, curvature and finish, then refine each digit separately. **Plate width adjustment** changes the shell without resizing the fingertip. Tilting the plate rolls its sides around the growth axis. The **Natural short** chip changes only the nails. Set **Free edge** below zero to trim them short of the fingertip. Negative per-finger adjustments gradually shorten each nail further as the shared edge moves from 0 to −2 mm.
 4. In **Hand surface**, enable **Detailed skin** and adjust knuckle contours, tendon response, veins and local warmth. Check the result in Full, then turn the hand and flex the fingers to distinguish silhouette changes from reflections.
 5. After changing the pose or free edge, use **Hands → Measure → Check nail overlap**. This checks raised plates against one another and the character's skin, excluding each plate's own finger. It reports intersections in the current pose and leaves the geometry unchanged.
 
@@ -169,6 +185,8 @@ To match a photo, work on the fringe separately or keep a style in your projects
 1. Choose **Clothing → Library** and add a **Foldover sweater**. In **Outfit**, select its layer, open **Material → Dye** and try `#C62C57`. Use the eye beside a layer to compare outfits without deleting pieces.
 2. To settle the cloth, install the [optional cloth tools](companion.md#optional-models-and-solvers) first. On a supported Mac, run `npm run setup:cloth` from the checkout. With the garment selected, choose **Bake drape**. After a fit change, choose **Rebake**.
 3. Open **Animation → Library**, play **Idle**, then pause. Choose **Keep this frame** to save the pose with the character. During a preview, <kbd>Space</kbd> toggles playback and <kbd>Esc</kbd> restores the previous pose.
+
+To make a clip from a sentence, see [Make a motion from a prompt](prompted-motion.md).
 
 **Dynamic** plays a five-second standing loop. Humanoit caches the preview in this browser. Click again to resume it or <kbd>Shift</kbd>-click to compute a fresh loop. Changing the dye can reuse a bake. A change to the fit or baked shading can require a new one.
 

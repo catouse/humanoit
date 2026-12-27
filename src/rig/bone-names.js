@@ -4,6 +4,6 @@ export const boneNames={
   plain:{label:'Mixamo · mixamorigHips',profile:'mixamo'},
   mixamo:{label:'Mixamo · mixamorig:Hips',profile:'mixamoColon'},
   godot:{label:'Godot Humanoid · Hips',profile:'godot'},
-  ue5:{label:'UE5 Mannequin · pelvis',profile:'ue5'}
+  ue5:{label:'UE5 Mannequin · "pelvis"',profile:'ue5'}
 }
 export const boneNameIds=Object.keys(boneNames)

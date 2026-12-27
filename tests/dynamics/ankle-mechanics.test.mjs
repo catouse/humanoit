@@ -21,6 +21,36 @@ test('a rotated active contraction is stress free, while equal-volume shear cost
   }
 })
 
+test('shared tissue edges accumulate mixed layers and forget the preceding contraction',()=>{
+  const nodes=[[0,0,0],[.03,0,0],[0,.04,0],[0,0,.02],[0,0,-.03],[0,-.04,0]]
+    .map((position,i)=>({position,ring:0,skin:i===0,fascia:i===1}))
+  const cells=[{ids:[0,1,2,3],braced:true},{ids:[0,1,2,4],cover:true},{ids:[0,1,5,4],glide:true}]
+  const mesh=tissueMesh(nodes,cells),p=mesh.rest.slice()
+  p[5]+=.004;p[7]-=.003
+  function sample(m,strength){
+    const g=new Float64Array(p.length),d=new Float64Array(p.length)
+    m.prepare(nodes.map((_,i)=>strength*.04*i),nodes.map((_,i)=>strength/(i+1)),1.2,d)
+    return [m.internal(p,g),...g,...d]
+  }
+  // Rest orientations differ. Assembling together must be equivalent
+  // to summing the individual cell energies, forces and diagonal.
+  const parts=cells.map(c=>sample(tissueMesh(nodes,[c]),1))
+  const active=sample(mesh,1)
+  active.forEach((x,i)=>near(x,parts.reduce((s,v)=>s+v[i],0),1e-9))
+  assert.notDeepEqual(sample(mesh,0),active)
+  assert.deepEqual(sample(mesh,1),active)
+  const energy=()=>mesh.internal(p,new Float64Array(p.length))
+  for(let i=0;i<p.length;i++){
+    const x=p[i],h=1e-7
+    p[i]=x+h;const plus=energy()
+    p[i]=x-h;const minus=energy()
+    p[i]=x
+    near((plus-minus)/(2*h),active[1+i])
+  }
+  p[11]=-.01
+  assert.equal(energy(),Infinity)
+})
+
 test('inverse dynamics includes the load arm, gravity and COM acceleration, without differentiating a seek',()=>{
   const links=segments(70,.14,.4)
   const load={p:[.11,0],x:13,y:320}

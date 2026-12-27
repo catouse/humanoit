@@ -49,6 +49,7 @@ export function heelSitSolver(body,model,s,rig,clip={}){
   // The top of the foot faces the floor. Do not report plantar pressure
   // to the standing leg solver or to the preview recorder.
   const footPressure=new Float32Array(body.anchor.length/3)
+  const seatMask=new Float32Array(footPressure.length)
   let shin=90*rad,foot=158*rad,limit,weight,compliance,braced
   const stiffness=[1,1]
   const thigh=legs[0][0]
@@ -100,11 +101,12 @@ export function heelSitSolver(body,model,s,rig,clip={}){
     }
     const angle=90+(limit-90)*lower
     const frame=pose(angle,rest,d,options)
-    return {...frame,footsie:true,airToes:true,digits:s.digits,footPressure,footLoads:noSoleLoad,kneel:{angle,weight}}
+    return {...frame,footsie:true,airToes:true,digits:s.digits,footPressure,seatMask,footLoads:noSoleLoad,kneel:{angle,weight}}
   }
   // Project last, after any shape, motion and muscle detail has been
   // applied. This never writes into the rest mesh or changes joint TRS.
   capture.contact=frame=>{
+    frame.seatMask.fill(0)
     const patches=contacts.map((contact,i)=>contact(frame,compliance,true,braced,stiffness[i]))
     const calf=patches[0].calf+patches[1].calf,heel=patches[0].heel+patches[1].heel
     Object.assign(frame.kneel,{calf,heel,remaining:Math.max(0,weight-calf-heel)})

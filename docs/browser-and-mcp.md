@@ -14,6 +14,7 @@ flowchart LR
     worker -->|read only| pack["Character data"]
     editor <-->|approved loopback HTTP| companion["Companion"]
     companion --> native["Local solvers and voice models"]
+    companion -->|prompts| motion["Your motion provider"]
     editor <-->|paired loopback WebSocket| bridge["Humanoit MCP server"]
     bridge <-->|MCP over stdio| client["Local AI client"]
   end
@@ -83,6 +84,7 @@ NixieFX uses a web build, a browser project gateway, stored handles, and a servi
 | Character data | Private pack middleware | Paired Companion through the service worker |
 | Browser library, project format, undo | Existing editor | Same editor |
 | Native cloth and voice bakes | Local services | [Companion](companion.md) and separate dependencies |
+| Motion prompts | Local server and your [motion provider](prompted-motion.md) | The same on localhost. Hosted, Companion and your provider |
 | Provider keys and generation | Local credential store and external APIs | Companion uses the same store and external APIs |
 | MCP | Opt-in local stdio process | Opt-in stdio process bundled with Companion |
 

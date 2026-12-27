@@ -1,12 +1,4 @@
-// Inspect signed volumes on every tetrahedron, not only the average
-// volume of a closed shell. In particular, a thin shear layer can fold
-// while the outer surface still looks plausible.
-function determinant(p,a,b,c,d){
-  const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
-  const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
-  const l=p[d]-p[a],m=p[d+1]-p[a+1],n=p[d+2]-p[a+2]
-  return x*(v*n-w*m)+y*(w*l-u*n)+z*(u*m-v*l)
-}
+import {determinant} from './tissue-mesh.js'
 
 // Components of the through-thickness chord along the two tangents
 // of the rotating fascial surface. Rigid rotations contribute no slip.
@@ -42,16 +34,20 @@ export function calfMaterial({nodes,cells,node,rows,sides},fit){
     steps.push({a,b,c,d,label,volume,inv:1/det,bulk,plane:glide?plane:-1})
   }
   const p=rest.slice(),uv=new Float64Array(2)
+  const offsets=new Float64Array(modes[0].length)
   function expand(q){
+    // Project contiguous columns into a free-coordinate displacement.
+    // Preserve the modal summation order for each coordinate.
+    offsets.fill(0)
+    for(let k=0;k<q.length;k+=2){
+      const a=modes[k],b=modes[k+1]??a,u=q[k],v=q[k+1]??0
+      for(let j=0;j<offsets.length;j++)offsets[j]=offsets[j]+u*a[j]+v*b[j]
+    }
     let magnitude=0
     for(let i=0;i<nodes.length;i++){
       const j=free[i]
       if(j<0)continue
-      let x=0,y=0,z=0
-      for(let k=0;k<q.length;k++){
-        const b=modes[k]
-        x+=q[k]*b[j];y+=q[k]*b[j+1];z+=q[k]*b[j+2]
-      }
+      const x=offsets[j],y=offsets[j+1],z=offsets[j+2]
       p[3*i]=rest[3*i]+x;p[3*i+1]=rest[3*i+1]+y;p[3*i+2]=rest[3*i+2]+z
       magnitude=Math.max(magnitude,x*x+y*y+z*z)
     }

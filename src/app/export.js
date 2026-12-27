@@ -95,7 +95,7 @@ async function exportStill(ctx,kind,download,names,textures,hair,cards){
   const {glb,obj}=await import('../studio/rig-export.js')
   const {withBakedHair}=await import('../hair-studio/bake.js')
   return withBakedHair(ctx,async()=>{
-    if(kind==='obj')return download(await obj(ctx.stage,name),name+'.obj','text/plain')
+    if(kind==='obj')return download(await obj(ctx.stage,name,s),name+'.obj','text/plain')
     if(kind==='assembly'){
       const {archive,hasProject,nested}=await packAssembly(ctx,options)
       const saved=await download(archive,name+'-assembly.zip','application/zip')

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector2,Vector4} from 'three'
+import {bindKneel} from '../../src/dynamics/kneel-contact.js'
 import {normals} from '../../src/math/mesh.js'
 import {updateFootFinish} from '../../src/extremities/foot-skin.js'
 import {checkedFootDetail,createFootDetail} from '../../src/extremities/foot-detail.js'
@@ -354,4 +355,31 @@ test('dorsal joint detail is opt-in, per toe and per foot, and clears on a skin 
   assert.ok(pairs.every(v=>v.lengthSq()===0))
   set(checkedFootDetail({left:{veins:72}}))
   assert.ok(pairs.every(v=>v.lengthSq()===0))
+})
+
+test('a seated heel keeps its clearance under a broad thigh face and recovers on release',()=>{
+  const triangles=[0,1,2,0,2,3,0,3,1,4,6,5]
+  const {anchor,layer}=patch([
+    [128,104,-41],[98,74,-41],[158,74,-41],[128,134,-41],
+    [98,610,0],[158,610,0],[128,670,0]
+  ],{achilles:100},triangles)
+  const body={anchor,triangles,jointNames:['thigh_l','calf_l','foot_l']}
+  const seat=bindKneel(body,{positions:anchor,joints:[.1,.9,0,.1,.48,0,.1,.08,0]},'l')
+  function lift(y){
+    const positions=Float32Array.from([
+      .128,.09,-.42,.098,.09,-.39,.158,.09,-.39,.128,.09,-.45,
+      .098,y,-.39,.158,y,-.39,.128,y,-.45
+    ])
+    const seatMask=new Float32Array(7)
+    seat({positions,joints:[.1,.2,-.38,.1,.05,0,.1,.05,-.4],seatMask},1,true)
+    const before=positions[1]
+    layer.update({positions,seatMask})
+    assert.ok(positions[1]<Math.min(positions[13],positions[16],positions[19]))
+    return positions[1]-before
+  }
+  const free=lift(.11)
+  assert.ok(free>.001)
+  assert.equal(lift(.089),0)
+  assert.ok(lift(.0915)>0&&lift(.0915)<free)
+  assert.equal(lift(.11),free)
 })

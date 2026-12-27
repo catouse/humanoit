@@ -229,7 +229,8 @@ export async function createFigure(body) {
       detailPositions??=new Float32Array(m.positions.length)
       detailNormals??=new Float32Array(m.normals.length)
       detailPositions.set(m.positions)
-      detail?.update({positions:detailPositions,digits:m.digits,time:performance.now()*.001,pressure:m.footPressure??m.dynamics?.pressure,covered:look.fittedStockings||look.closedFootwear})
+      detail?.update({positions:detailPositions,digits:m.digits,time:performance.now()*.001,
+        seatMask:m.seatMask,pressure:m.footPressure??m.dynamics?.pressure,covered:look.fittedStockings||look.closedFootwear})
       if(hands?.displaced)hands.update({positions:detailPositions,normal:m.normals})
       // Face playback already computed exact welded normals. Contact
       // and simulation can replace them while retaining the face flag.

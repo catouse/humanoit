@@ -85,6 +85,10 @@ function sway(next,last,space,basis,settings,stiffness){
   const damping=(11+.14*setting(settings,'damping',70))*rate
   const omega=(38+.14*setting(settings,'elasticity',100))*rate
   const decay=Math.exp(-damping*dt),c=Math.cos(omega*dt),s=Math.sin(omega*dt)
+  // The inverse can saturate the anterior cue in one step.
+  // Let its superficial contour settle on the tissue's decay time;
+  // leave pose activation, force and bulk mechanics untouched.
+  if(dt&&gain)drive.anterior=approach(last.drive.anterior,drive.anterior,dt,gain/damping)
   for(const key of ['out','front']){
     const axis=space[key]
     const a=axis.x*accel[0]+axis.y*accel[1]+axis.z*accel[2]+gravity*(axis.y-basis[key].y)
@@ -117,13 +121,34 @@ export function loadedCalf(next,load,last,space,basis,settings,stiffness){
   drive.gastro=.5*(drive.medial+drive.lateralHead)
   drive.soleus=effort(deep,poseDrive.soleus,.32)
   drive.anterior=.55*poseDrive.anterior+.45*unit(front.activation/.48)
+  // Medial support recruits both evertors. Brevis braces at heel
+  // strike; longus takes over at toe-off. Force already includes weight
+  // and gravity: use the actual patch instead of poseDrive.lateral.
+  // Ease each belly separately above 80% to preserve transfer under load.
+  const support=load.force/(70*9.81)
+  const push=unit(load.arm/(.29*basis.length))
+  const edge=clamp(load.medialArm/(.074*basis.length),-1,1)
+  function recruit(cue){
+    const x=.21*next.impact+support*cue
+    return x<=.8?x:1-.04/(x-.6)
+  }
+  const longus=recruit(.46+.64*push+.43*edge)
+  const brevis=recruit(.86-.34*push+.31*edge)
+  const dt=load.balance.dt
+  drive.longus=dt?approach(last.drive.longus,longus,dt,.036,.081):longus
+  drive.brevis=dt?approach(last.drive.brevis,brevis,dt,.025,.064):brevis
+  drive.lateral=.61*drive.longus+.39*drive.brevis
   // A shared tension cue cannot locate the three moving junctions.
   // Keep their series extensions in fractions of this leg's length.
   const travel=f=>Math.min(.04,f.extension/basis.length)
   drive.medialTravel=travel(inner)
   drive.lateralTravel=travel(outer)
   drive.soleusTravel=travel(deep)
-  drive.achilles=unit((inner.strain+outer.strain+deep.strain)/.06)
+  const strain=inner.strain+outer.strain+deep.strain
+  drive.achilles=unit(strain/.06)
+  // The gross response saturates early; preserve contrast in the
+  // exposed cord during the transition from stance to push-off.
+  drive.taut=1-Math.exp(-Math.max(0,strain)/.075)
   const state={...next,...load,poseDrive,drive}
   sway(state,last,space,basis,settings,stiffness)
   return state

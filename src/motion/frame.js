@@ -5,6 +5,7 @@ import {configure} from '../posing/poses.js'
 import {digitAngles} from '../extremities/angles.js'
 import {footsieSolver} from './footsie-solver.js'
 import {footTestSolver} from './foot-tests.js'
+import {requireFootContact} from '../extremities/foot-contact.js'
 import {seatedSolver,seatedExpression} from './sitting.js'
 import {softBodyMotion} from '../epic/soft-body.js'
 import {createPoser} from '../posing/index.js'
@@ -32,6 +33,7 @@ function faceNormals(positions,triangles,shades){
 
 export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter}={}){
   const bodyMoves=!!clip.body&&bodyTrack
+  if(bodyMoves&&(clip.footTest||clip.footsie||clip.seated))requireFootContact(body,s.engine,{motion:true})
   const face=!clip.footTest&&(!clip.external||clip.face)&&faceTrack&&facePlayer(body,model,performanceSettings(s),bodyMoves)
   const sample=clip.sampler({rig:body})
   const expression=clip.seated&&face&&seatedExpression(body.head.rawControls)

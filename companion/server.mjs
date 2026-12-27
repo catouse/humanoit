@@ -25,7 +25,9 @@ const routes=new Map([
   ['/api/humanoit/wizard/generate',['POST']],
   ['/api/humanoit/wizard/scan',['POST']],
   ['/api/humanoit/wizard/poll',['POST']],
-  ['/api/humanoit/keys',['GET','POST']]
+  ['/api/humanoit/keys',['GET','POST']],
+  ['/motion-prompt/status',['GET']],
+  ['/motion-prompt/motions',['POST']]
 ])
 // Offered only when this computer's owner configured a Projects folder.
 export const projectRoutes=new Map([

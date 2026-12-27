@@ -301,7 +301,8 @@ export function createFootDetail({body,mesh,rest=body.anchor,settings=sourceFoot
   // Extended tendon paths may reach the dorsal toe caps. At their
   // roots, opposing web walls can be separated by less than a single
   // mesh edge. Fade extension on the sides and underside in bind space.
-  if(Object.values(sides).some(d=>d.toeExtensors||d.outerSweep)){
+  const feet=Object.values(sides)
+  if(feet.some(d=>d.toeExtensors||d.outerSweep)){
     patchNormals(ref,triangles,affected,normal)
     for(const p of points){
       if(!p.d.toeExtensors&&!p.d.outerSweep)continue
@@ -358,12 +359,14 @@ export function createFootDetail({body,mesh,rest=body.anchor,settings=sourceFoot
     visibility.needsUpdate=true
   }
   let lastTime
-  function update({positions,pressure,time=0,covered=false,digits}){
+  function update({positions,pressure,time=0,covered=false,digits,seatMask}){
     // Input must be the fresh posed mesh, before this layer's displacement.
     patchNormals(positions,triangles,affected,normal)
     const lBend=left(positions),rBend=right(positions)
     const dt=time-lastTime
     lastTime=time
+    // The recovery factor is shared by every sample on the same foot.
+    for(const d of feet)d.decay=dt>=0&&dt<.25?Math.exp(-dt/d.recovery):0
     for(const tendon of tendons){
       if(!tendon.rest)continue
       const extension=1-tendonSpan(tendon,positions)/tendon.rest
@@ -385,7 +388,7 @@ export function createFootDetail({body,mesh,rest=body.anchor,settings=sourceFoot
       const floor=positions[j+1]
       const contact=clamp(pressure?.[i]??fade(floor,.004,.0004))
       // Recover exponentially after unloading. Seeking resets history.
-      p.load=dt>=0&&dt<.25?Math.max(contact,p.load*Math.exp(-dt/d.recovery)):contact
+      p.load=Math.max(contact,p.load*d.decay)
       // Stable routes are fixed to the reference skin. Local stretch changes
       // prominence, and briefly compressed sites refill after unloading.
       veins[i*4+3]=p.vessel*(.91+.16*tension-.15*compression)*(1-contact)*(1-.39*(p.load-contact))
@@ -399,7 +402,7 @@ export function createFootDetail({body,mesh,rest=body.anchor,settings=sourceFoot
       const rise=p.tendon*(.62+1.15*tension)*gain
       // Lighten only skin lifted by the underlying tendon. Use the same
       // deformation as the mesh, including cover, loading and joint strain.
-      const exposed=fade(floor,.001,.008)*(1-contact)
+      const exposed=fade(floor,.001,.008)*(1-contact)*(1-(seatMask?.[i]??0))
       const crest=(rise+.60*p.outer)*exposed*(covered?.28:1)
       const lift=.006*d.tendonLight*crest/(1.35+crest)
       footRelief.array[i*4+2]=p.lightness*p.toneMask+lift*mask

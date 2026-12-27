@@ -105,6 +105,8 @@ We reproduced this with a synthetic project. Changing only the project version t
 
 ### Reader and writer rules
 
+For every new engine, write a distinct, engine-specific project preset ID for **every** starter, including neutral, imports and resaves. Keep it outside the old built-in IDs, legacy aliases and the `ue:` namespace. Map it back inside the engine on read. The reader at `2337082` falls back to neutral for a missing or empty ID and ignores the project version. For standalone faces, use a new face document version (for example, 2). That reader requires version 1 and can accept a neutral head even with a foreign engine tag. Test the actual output against both old checks before shipping. These safeguards cannot protect files already written with ambiguous IDs.
+
 - Distinguish a recognized legacy file with no engine tag from a file with an explicit unknown engine. Preserve the original legacy mapping only for the former. The PR's `bodyOf` still defaults an unrecognized engine to `epic`.
 - Check the header, compatibility and package availability before changing the active document, creating a recovery entry or enabling Save. An unsupported file should say which engine or editor version it needs and leave the original bytes intact.
 - Test old and new readers in both directions. Include project tabs, recent files, autosave recovery, face presets, `.face.json`, project face import, clipboard or automation paths where available. A modern reader guard alone cannot protect an already installed older editor.

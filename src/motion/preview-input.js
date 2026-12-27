@@ -1,5 +1,6 @@
 import {performanceSettings} from '../head/performance.js'
 import {footMotionInputs} from './foot-material.js'
+import {dynamicSoles,usesFootContact} from '../extremities/foot-contact.js'
 import {motionPadInputs} from '../dynamics/plantar.js'
 import {motionLegInputs} from '../extremities/lower-leg.js'
 import {motionToeInputs} from '../dynamics/air-toes.js'
@@ -92,6 +93,11 @@ export function previewInput(ctx,template,faceOnly=false){
     if(digits)state.digits=model.digits=digits
   }
   const fit=root.head.previewState(state.head)
+  if(root.soles&&(template==='Sitting'||template==='Footsie'||usesFootContact(model.digits))){
+    const {left,right}=root.soles
+    if(!faceOnly)body.soles={left,right,motion:root.soles.motion,dynamics:dynamicSoles(root,model.skin)}
+    state.soleRevisions=[left,right].map(sole=>[sole.revision,sole.topologyRevision])
+  }
   if(faceOnly)return {model,state,fit}
   // The retargeter builds its source skeleton from these two small arrays.
   body.jointBase=root.jointBase.slice()
@@ -103,5 +109,5 @@ export function previewInput(ctx,template,faceOnly=false){
     groom=ctx.stage.figure.studio.bakeInput(m,settings)
   }
   const base=new URL(import.meta.env?.BASE_URL||'./',document.baseURI).href
-  return {body,model,state,items,template,fit,base,cuff,groom,db:root.head.motionTables()}
+  return {body,model,state,projectEngine:s.engine,items,template,fit,base,cuff,groom,db:root.head.motionTables()}
 }

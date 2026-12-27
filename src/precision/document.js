@@ -1,3 +1,4 @@
+import {savedEngine} from '../app/studio-presets.js'
 import {checkNeckFit} from '../survey/neck.js'
 import {checkDentalIdentity} from '../head/dental-identity.js'
 import {materialPreset,readMaterialPreset,applyMaterialPreset} from '../portrait/eye-settings.js'
@@ -58,6 +59,7 @@ export function faceJSON(doc){
 export async function readFaceFile(file){
   if(file.size>fileLimit)throw Error('Face file too large')
   const doc=JSON.parse(await file.text())
+  savedEngine(doc)
   checkFaceSize(doc,file.size)
   return doc
 }
@@ -69,6 +71,7 @@ export async function openFaceDocument(obj,head){
 }
 
 export function parseFace(obj,head){
+  if(savedEngine(obj)!=='epic')throw Error('Choose a Humanoit face for this body.')
   if(obj?.version!==1||!head.hasIdentity(obj.head?.preset)||typeof obj.name!=='string'||obj.name.length>120)throw Error('Choose a compatible Humanoit face file')
   if(obj.look)validateLipLook(obj.look)
   const doc=faceDocument(obj.head,obj.look,obj.name)

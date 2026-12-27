@@ -18,6 +18,18 @@ function scene(t){
   return ctx
 }
 
+test('a sole revision keys the same preview for playback and export',async t=>{
+  const ctx=scene(t),root=ctx.runtime.root
+  root.soles={left:{revision:'one'},right:{revision:'one'}}
+  ctx.s.digits={padResponse:100}
+  const input=previewInput(ctx,'standard')
+  const check=previewInput(ctx,'standard',true)
+  assert.deepEqual(check.state,input.state)
+  const key=await previewBodyKey(input,[])
+  root.soles.left.revision='two'
+  assert.notEqual(await previewBodyKey(previewInput(ctx,'standard'),[]),key)
+})
+
 test('digit calibration reaches the motion worker, changes the cache key and excludes the import chart',async t=>{
   const ctx=scene(t),root=ctx.runtime.root,{triangles}=root
   const payload=()=>structuredClone(previewInput(ctx,'standard'))

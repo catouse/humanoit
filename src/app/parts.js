@@ -2,6 +2,7 @@ import {groomMismatch,bindGroom} from '../portrait/fiber-recipe.js'
 import {hasClothing} from '../clothing/visibility.js'
 import {toeOutline} from './toe-outline.js'
 import {footTestsPanel} from './foot-tests.js'
+import {footContactSupport} from '../extremities/foot-contact.js'
 import {responseDefaults} from '../extremities/foot-response.js'
 import {liftButtons,footStudies,restPanel} from './foot-identity.js'
 import {footDetailPanel,resetFootSurface,copyFootSurface} from './foot-detail-panel.js'
@@ -19,6 +20,7 @@ import {creatorOn,skinFor} from '../skin/creator.js'
 import {defaults} from '../portrait/complexion.js'
 import {copyDigitValue,restoreKeys,restoreNailPolish} from './reset.js'
 import {faceFidelityStudy} from '../content/face-fidelity.js'
+import {naturalHandNails,naturalFootNails} from '../content/nail-looks.js'
 import {groomBrushPanel} from './groom-brush.js'
 import {fidelitySwitch,fiberPanel} from './fidelity-panel.js'
 import {lashPanel} from './dental-panel.js'
@@ -235,9 +237,11 @@ export function partsPanel(ctx){
   if(ctx.sub==='Measure')return measurePanel(ctx)
   const area=ctx.tab,pose=ctx.sub==='Pose',kind=pose?'pose':'shape'
   const surface=area==='Feet'&&!pose&&ctx.s.engine==='epic'
+  const contact=area==='Feet'&&footContactSupport(ctx.runtime.root,ctx.s.engine)
   const hands=area==='Hands'&&!pose&&ctx.s.engine==='epic'
   const nail=hands?'Fingernail':'Toenail',plate=hands?'fingerPlate':'toePlate'
-  const subset=digitControls.filter(x=>x.area===area&&(x.kind===kind||surface&&x.kind==='response'))
+  const subset=digitControls.filter(x=>x.area===area&&(x.kind===kind||surface&&x.kind==='response'||
+    !pose&&contact.status==='available'&&x.group==='Plantar response'))
   const read=id=>ctx.s.digits[ctx.side==='right'?'right':'left']?.[id]??ctx.s.digits[id]??responseDefaults[id]??0
   const put=(s,id,v)=>{
     const d=s.digits
@@ -264,9 +268,9 @@ export function partsPanel(ctx){
       }else copyDigitValue(s.digits,side,base.digits,side,id)
     }
   })
-  function preset(values){
+  function preset(values,fields=subset){
     ctx.edit(s=>{
-      for(const {id} of subset){
+      for(const {id} of fields){
         if(side!=='both'&&values[id]==null&&s.digits[id]==null)delete s.digits[side][id]
         else put(s,id,values[id]??0)
       }
@@ -290,7 +294,7 @@ export function partsPanel(ctx){
     for(const {id} of subset)copyDigitValue(s.digits,to,s.digits,ctx.side,id)
   }),'FlipHorizontal2','secondary fill'))
   if(area==='Feet')top.append(liftButtons(ctx))
-  if(area==='Feet'&&ctx.s.engine==='epic')top.append(footTestsPanel(ctx))
+  if(contact&&(ctx.runtime.root?.soles?.motion||ctx.s.engine==='epic'))top.append(footTestsPanel(ctx,footContactSupport(ctx.runtime.root,ctx.s.engine,{motion:true})))
   if(surface)top.append(footStudies(ctx))
   if(hands)top.append(handLibrary(ctx))
   if(pose){
@@ -349,7 +353,8 @@ export function partsPanel(ctx){
       }
       return slider(ctx,c,()=>read(c.id),(v,p)=>ctx.edit(s=>put(s,c.id,v),p),{
         inspect:{side,valid:()=>ctx.side===side},aria:group+' '+c.label,saved:s=>saved(s,c.id),restore:()=>restore([c]),
-        disabled:c.plate||c.fingerPlate?plateOff:undefined,
+        disabled:contact&&contact.status!=='available'&&(group==='Plantar response'||c.id==='padCompression')?()=>true:
+          c.plate||c.fingerPlate?plateOff:undefined,
         title:()=>(c.plate||c.fingerPlate)&&plateOff()?'Enable raised '+nail.toLowerCase()+'s in Nails':group+' · '+c.label
       })
     })
@@ -362,6 +367,16 @@ export function partsPanel(ctx){
       const scope=creatorOn(ctx.s.look)?hands?'both hands':'both feet':'all fingernails and toenails'
       list.splice(1,0,...polishControls(ctx,nail),info('Polish applies to '+scope+'. '+(hands?
         'Adjust the free edge, tilt and taper in each finger section.':'Adjust raised plates in each toe section. Hosiery hides the plates.')))
+      const natural=hands?naturalHandNails:surface?naturalFootNails:null
+      if(natural){
+        // Per-digit nail controls live in the other sections, so the chip
+        // covers every nail control rather than only this group.
+        const nails=subset.filter(c=>c[hands?'fingerPlate':'plate'])
+        const chip=button(natural.name,()=>preset(natural.values,nails),'','chip',natural.description)
+        chip.dataset.id=natural.id
+        ctx.watch(()=>pressed(chip,nails.every(c=>saved(ctx.s,c.id).every(v=>v===(natural.values[c.id]??0)))))
+        list.unshift(div('chip-grid',chip))
+      }
       if(!hands&&ctx.s.look.clothing!==false&&ctx.s.look.stockings>0)
         list.push(button('Remove hosiery',()=>ctx.edit(s=>{s.look.stockings=0},'commit',{panel:true}),'Eye','secondary fill'))
     }
