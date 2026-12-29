@@ -36,6 +36,8 @@ export function mirrorRotation(ctx,id,values){
   channel(ctx,j).write(ctx.s.angles,motion)
 }
 
+export {channel as poseChannel}
+
 // Snapshot the actual posed frame once per gesture. Both engines use
 // parent * bind * ZYX. Cancel the incoming parent swing before storing
 // each new world rotation as an offset from the preset.

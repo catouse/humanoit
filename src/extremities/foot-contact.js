@@ -1,3 +1,4 @@
+import {characterProblem} from '../character/support.js'
 import {expand,normals} from '../math/mesh.js'
 import {createContactStep,patches} from '../dynamics/pad-contact.js'
 
@@ -7,8 +8,8 @@ export function usesFootContact(digits){
 }
 
 export function footContactSupport(body,engine,{rest,motion,dynamics}={}){
-  if(!body)return {status:'requires-package',reason:'Install the character package in Settings → Integrations → Packages.'}
-  if(engine!=null&&body.engine!==engine)return {status:'incompatible',reason:'The loaded character does not match this project.'}
+  const problem=characterProblem(body,engine)
+  if(problem)return problem
   const {soles}=body
   if(!soles?.left||!soles.right)return {status:'unsupported',reason:'Foot contact needs bound soles on both feet.'}
   if(motion&&!soles.motion)return {status:'unsupported',reason:'This character does not support the foot motion rig.'}

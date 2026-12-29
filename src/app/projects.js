@@ -8,21 +8,13 @@ import {projectStore,recordVisit} from './project-catalog.js'
 import {projectAutosave} from './project-autosave.js'
 import {assistantRecovery} from './assistant-recovery.js'
 import {freeze,sameValue} from './snapshots.js'
-const selection='humanoit.workspace'
+import {readTabWorkspace,rememberTabWorkspace} from './workspace-identity.js'
 
 export function previousWorkspace(){
-  // Each tab should reopen its own file if another tab selects a different one.
-  try{
-    const value=history.state?.workspace??JSON.parse(localStorage.getItem(selection))
-    if(value?.file&&value.folderId!==projectStore.id)return null
-    return value
-  }catch{return null}
+  return readTabWorkspace(history.state)
 }
 function select(value,recoveryKey){
-  try{
-    if(value)localStorage.setItem(selection,JSON.stringify(value))
-    else localStorage.removeItem(selection)
-  }catch{}
+  rememberTabWorkspace(value)
   const entry=value?{workspace:value}:null
   if(entry&&!value.closed&&history.state?.wizardOpen)entry.wizardOpen=true
   if(entry&&recoveryKey)entry.assistantRecovery=recoveryKey

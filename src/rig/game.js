@@ -46,6 +46,11 @@ export const gameRigProfiles={
     ['l','r'].flatMap(s=>twistBase.map(t=>[t+'_'+s,t+'_'+s])))}
 }
 
+export function matchesGameSkeleton(names,required=mixamo){
+  const kept=names.filter(name=>Object.hasOwn(required,name))
+  return kept.length===Object.keys(required).length&&new Set(kept).size===kept.length
+}
+
 // Several helper joints can map to the same parent. Merge those weights
 // and pad unused slots with zeroes as required by glTF.
 function remapSkin(geometry,palette){
@@ -80,8 +85,7 @@ export function reduceGameRig(out,{root,bones,skeleton,segmentDrivers},{profile=
   if(!spec)throw Error('Unsupported game rig profile: '+profile)
   const required=spec.names
   const optional=preserveTwists?spec.twists:{}
-  const requiredKept=bones.filter(b=>Object.hasOwn(required,b.name))
-  if(new Set(requiredKept.map(b=>b.name)).size!==Object.keys(required).length||requiredKept.length!==Object.keys(required).length)
+  if(!matchesGameSkeleton(bones.map(b=>b.name),required))
     throw Error('Missing or duplicate joint in game skeleton.')
   const rename={...required,...optional}
   const kept=bones.filter(b=>Object.hasOwn(rename,b.name))

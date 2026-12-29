@@ -8,7 +8,8 @@ import {createGarment} from '../../src/clothing/wardrobe.js'
 import shirt from '../../docs/shirt-sleeves.json' with {type:'json'}
 
 const body={jointNames:['upperarm_l','upperarm_r','spine_03','lowerarm_l','hand_l','lowerarm_r','hand_r']}
-const frame={joints:[.2,1.4,0, -.2,1.4,0, 0,1.1,0, .45,1.4,0, .45,1.4,.21, -.45,1.4,0, -.45,1.4,.21]}
+const frame={positions:[0,1.0455,0],tapes:{waist:{cm:70,samples:[[0,0,0,1,0,0]]}},
+  joints:[.2,1.4,0, -.2,1.4,0, 0,1.1,0, .45,1.4,0, .45,1.4,.21, -.45,1.4,0, -.45,1.4,.21]}
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
 function tapered(){
   const left={id:'left',placement:'leftArm',points:[{x:-190,y:0},{x:190,y:0},{x:120,y:460},{x:-120,y:460}]}

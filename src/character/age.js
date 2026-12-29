@@ -48,6 +48,8 @@ export function ageBody(detail,years){
     headZ:offset(p.headZ,17*t,-45,45),waist:offset(p.waist,6*t,-30,30),
     waistDepth:offset(p.waistDepth,8*t,-25,30),upper:offset(p.upper,-3*t,-30,30)
   }
+  for(const key of ['left.upper','right.upper'])if(Object.hasOwn(p,key))
+    out.proportions[key]=offset(p[key],-3*t,-30,30)
   if(!Object.keys(p).length)out.proportionVersion=2
   return out
 }

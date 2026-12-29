@@ -1,3 +1,4 @@
+import {bodyFrameScore} from '../character/body-controls.js'
 import {updateAnimeUniforms} from './anime-lighting.js'
 import {updateSkinHighlights} from '../skin/material.js'
 import {resolvePipeline} from './preview-pipelines.js'
@@ -23,6 +24,7 @@ import * as T from 'three'
 import {fiberShadows} from '../portrait/fiber-shadow.js'
 import {createPortrait} from '../portrait/index.js'
 import {createWardrobe} from '../wardrobe/index.js'
+import {garmentSupport} from '../clothing/support.js'
 import {createSkirt} from '../skirt/index.js'
 import {createSurface,studioLook} from './fabric.js'
 import {inheritSource} from './material-slots.js'
@@ -273,7 +275,7 @@ export async function createFigure(body) {
     mesh.material=sculpt?clay:surface.material
     if(sculpt)plainClay(look)
     const mode=look.shade==='rig'?'clay':look.shade
-    const frame=body.engine==='epic'?-m.values[28]*.5:m.values.frame*.01
+    const frame=bodyFrameScore(body,m)
     const covered=look.showHair===false||dressed&&look.head&&look.head!=='none'
     const options=portrait&&{...look,mode,frame,hair:covered?'none':look.hair,skin:new T.Color(look.skin),hairColor:new T.Color(look.hairColor)}
     const dirty=portrait?.update(m,options)
@@ -285,7 +287,8 @@ export async function createFigure(body) {
     surface.update(look,dirty||first?portrait?.tint:null,!!custom,m.head??m.rest?.head??null)
     syncDigits(m,look)
     if(skirt){
-      skirt.group.visible=dressed&&!!look.skirt&&(!look.bottom||look.bottom==='none')
+      skirt.group.visible=dressed&&!!look.skirt&&(!look.bottom||look.bottom==='none')&&
+        garmentSupport(body,m,{type:'skirt'}).status==='available'
       if(skirt.group.visible)skirt.update(m,{mode,color:new T.Color(look.shorts),trim:new T.Color(look.trim),length:look.skirtLength*.01})
     }
     wardrobe?.update(m,look)

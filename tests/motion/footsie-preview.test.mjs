@@ -52,6 +52,23 @@ for(const length of [5,17])test(length+' s standing capture preserves its 24 Hz 
   assert.deepEqual(sample(0).feet,sample(length).feet)
 })
 
+test('the live body and motion worker key only the nail beds used by the foot solver',async t=>{
+  globalThis.document={baseURI:'http://localhost/'}
+  t.after(()=>{delete globalThis.document})
+  const ctx=actor(),body=ctx.runtime.root
+  const toes=[{side:'left',id:'bigtoe',jointName:'tip',bed:[9,25,0,7,4,4]}]
+  body.nailBeds={toes,fingers:[]}
+  for(const template of ['standard','Sitting','Footsie']){
+    const input=structuredClone(previewInput(ctx,template))
+    const key=await previewBodyKey(input)
+    assert.equal(await previewBodyKey({...input,body}),key,template)
+    if(template==='standard')continue
+    assert.deepEqual(input.body.nailBeds,{toes})
+    input.body.nailBeds.toes[0].bed[1]++
+    assert.notEqual(await previewBodyKey(input),key)
+  }
+})
+
 test('fitted Footsie worker receives DNA axes, explicit zero locks and dynamics without keying on skin colour',async t=>{
   globalThis.document={baseURI:'http://localhost/'}
   t.after(()=>{delete globalThis.document})

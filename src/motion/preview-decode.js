@@ -1,5 +1,5 @@
 import {envelope} from './preview-bounds.js'
-import {restoreFaceKey} from './take.js'
+import {restoreFaceKey,takeFace} from './take.js'
 import {blendContacts} from '../hair-studio/follower-contact.js'
 import {Quaternion} from 'three'
 import {createPatch,finishPatch} from '../dynamics/refine.js'
@@ -137,7 +137,7 @@ export function previewDecoder(body,samples,layouts,stride,track,first=0,items){
       out.supportB.set(last.support)
       out.supportMix=t
     }
-    if(step&&a.expressions?.[step-1])restoreFaceKey(out,a.expressions[step-1],track.raw.subarray(global*263,global*263+263))
+    if(step&&a.expressions?.[step-1])restoreFaceKey(out,a.expressions[step-1],takeFace(track,global))
     if(join){
       if(a.motion)mix(motion,a.motion,boundary.motion,t)
       if(a.contact)blendContacts(contact,a.contact,boundary.contact,t)

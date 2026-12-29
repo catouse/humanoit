@@ -15,7 +15,7 @@ export function measurementRows({body:b,s,model:m,bounds},diagnostics){
     rows.push({...calculated,id:'face.'+g.id,group:'Face',label:g.label,unit:'mm',fitted:g.value,value:g.value})
   if(s.engine==='epic')for(const r of surveyReport(b,m,{diagnostics}))
     rows.push({...calculated,id:'survey.'+r.id,group:'Survey · '+r.status,label:r.label,unit:r.unit,value:r.value??null})
-  const scale=globalScale(s),height=fittedHeight(m)
+  const scale=globalScale(s),height=fittedHeight(b,m)
   if(scale!==1&&Number.isFinite(height))
     rows.push({...calculated,id:'output.height',group:'Output',label:'Scaled height',unit:'cm',value:height*scale})
   return rows

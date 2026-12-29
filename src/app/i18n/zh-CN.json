@@ -6345,5 +6345,17 @@
   "Four skinned or rigid GLBs including a detailed close-up. No custom player required. Uses the three-second Shake test, even if a Dynamic loop is available.": "四个蒙皮或刚性 GLB，含精细特写。无需自定义播放器。使用三秒抖动测试，即使有动态循环也如此。",
   "Three lightweight GLBs. Near uses up to 3,000 vertices, Mid 1,500 and Crowd 500. Uses the matching Dynamic loop if available. Otherwise exports the three-second shake.": "三个轻量 GLB。近景最多 3,000 个顶点，中景 1,500，远景 500。使用匹配的动态循环（如有）。否则导出三秒抖动。",
   "Three lightweight GLBs. Near uses up to 3,000 vertices, Mid 1,500 and Crowd 500. Requires a finished Dynamic loop for this cut and outfit. No sample animation.": "三个轻量 GLB。近景最多 3,000 个顶点，中景 1,500，远景 500。需要此发型和服装已完成的动态循环。没有示例动画。",
-  "Three lightweight GLBs. Near uses up to 3,000 vertices, Mid 1,500 and Crowd 500. Uses the three-second Shake test, even if a Dynamic loop is available.": "三个轻量 GLB。近景最多 3,000 个顶点，中景 1,500，远景 500。使用三秒抖动测试，即使有动态循环也如此。"
+  "Three lightweight GLBs. Near uses up to 3,000 vertices, Mid 1,500 and Crowd 500. Uses the three-second Shake test, even if a Dynamic loop is available.": "三个轻量 GLB。近景最多 3,000 个顶点，中景 1,500，远景 500。使用三秒抖动测试，即使有动态循环也如此。",
+  "Arm side": "手臂侧别",
+  "Only arm controls follow the side selection.": "侧别选择仅影响手臂控件。",
+  "Positive values extend the chosen edge.": "正值会向外延伸所选边缘。",
+  "VRM avatar": "VRM 虚拟形象",
+  "T-pose · 52 bones · Facial expressions": "T 姿势 · 52 根骨骼 · 面部表情",
+  "VRM version": "VRM 版本",
+  "Download VRM": "下载 VRM",
+  "Your author name is included in the file. Only the author may use this avatar, for noncommercial purposes. Source asset terms still apply.": "文件会包含你的作者名。此虚拟形象仅限作者本人用于非商业用途。源素材的使用条款仍然适用。",
+  "Enter a VRM author.": "请输入 VRM 作者名。",
+  "Unsupported VRM version.": "不支持此 VRM 版本。",
+  "This VRM avatar includes rig data from Epic’s template, even with a reduced skeleton.": "即使使用精简骨架，此 VRM 虚拟形象仍包含 Epic 模板的绑定数据。",
+  "This VRM avatar retains joint conventions from Epic’s template, even with a reduced skeleton.": "即使使用精简骨架，此 VRM 虚拟形象仍沿用 Epic 模板的关节约定。"
 }

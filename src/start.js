@@ -111,4 +111,20 @@ async function prepareLocalCharacter(){
   }
   return true
 }
-start()
+// A missing JS chunk can reject the import before the editor's own
+// error screen exists. Keep the launcher selection in history for retry.
+start().catch(error=>{
+  const loading=document.getElementById('loading')
+  if(!loading)throw error
+  console.error(error)
+  const message=document.createElement('span')
+  message.setAttribute('role','status')
+  message.textContent='The editor could not start. Check your connection. If you run Humanoit locally, check the build for missing files.'
+  const retry=document.createElement('button')
+  retry.type='button'
+  retry.className='primary'
+  retry.textContent='Try again'
+  retry.onclick=()=>location.reload()
+  loading.replaceChildren(message,retry)
+  retry.focus()
+})

@@ -1,3 +1,4 @@
+import {supportedGarments} from '../clothing/support.js'
 import {performanceSettings} from '../head/performance.js'
 import {footMotionInputs} from './foot-material.js'
 import {dynamicSoles,usesFootContact} from '../extremities/foot-contact.js'
@@ -7,6 +8,10 @@ import {motionToeInputs} from '../dynamics/air-toes.js'
 import {surfaceFamily,isPullover} from '../clothing/definitions.js'
 import {packVersion} from '../platform/host.js'
 import {samePose} from '../clothing/rest-fit.js'
+
+export function wornOutfit(ctx){
+  return previewOutfit({look:ctx.s.look,wardrobe:{items:supportedGarments(ctx)}},ctx.clothing?.previewSnapshot())
+}
 
 // Show clothing masks the animated group in the viewport. Keep the worn
 // layers in the loop even when the first frame is baked with it hidden.
@@ -49,10 +54,10 @@ export function setPreviewTake(input,model,take){
 // archive buffers behind the face layout, skin tables and template indices.
 export function previewInput(ctx,template,faceOnly=false){
   const {s,model:m}=ctx,root=ctx.runtime.root
-  const {jointNames,parents,topology,anchor,triangles,engine}=root
+  const {jointNames,parents,topology,anchor,triangles,engine,landmarks,headRanges}=root
   const regions={}
   for(const k of ['thigh','calf','gluteus','bicep','forearm','hand','arms'])regions[k]=root.regions[k]
-  const body={jointNames,parents:parents.slice(),topology,anchor,triangles,engine,regions}
+  const body={jointNames,parents:parents.slice(),topology,anchor,triangles,engine,regions,landmarks,headRanges}
   if(root.segmentDrivers)body.segmentDrivers={...root.segmentDrivers}
   // Digit smoothing uses only the local edge changes. The import chart
   // and all of its material rows stay on the editor thread.
@@ -68,10 +73,8 @@ export function previewInput(ctx,template,faceOnly=false){
     const {calfOffsets,calfPadding,calfCore,calfSkeleton}=m.rest
     Object.assign(rest,{calfOffsets,calfPadding,calfCore,calfSkeleton})
   }
-  // The cutter measures the waist in the fitting pose. Without the tape
-  // it falls back to a generic height and rescales the entire garment.
   const model={positions,joints,rotations,values,skin,restPositions,restJoints,restRotations,rest,head,
-    stature:m.stature,samples:{4:m.samples?.[4]}}
+    stature:m.stature,tapes:m.tapes}
   const {correctives,detail,custom,dynamics}=s
   const state={correctives,detail,custom,dynamics,head:performanceSettings(s)}
   if(packVersion)state.packVersion=packVersion
@@ -83,6 +86,7 @@ export function previewInput(ctx,template,faceOnly=false){
     // The foot solver needs the neutral DNA axes and the reference weights.
     // Slice the tables because they can share an entire archive buffer.
     for(const k of ['offsets','jointIds','weights'])body[k]=root[k].slice()
+    if(root.nailBeds?.toes)body.nailBeds={toes:root.nailBeds.toes}
     state.digits=template==='Footsie'?footMotionInputs(s.digits):s.digits
     model.seated=!!m.seated
     model.digits=state.digits
@@ -102,7 +106,7 @@ export function previewInput(ctx,template,faceOnly=false){
   // The retargeter builds its source skeleton from these two small arrays.
   body.jointBase=root.jointBase.slice()
   body.jointRotation=root.jointRotation.slice()
-  const {items,cuff}=previewOutfit(s,ctx.clothing?.previewSnapshot())
+  const {items,cuff}=wornOutfit(ctx)
   const settings=s.look.groom
   let groom
   if(s.look.hair==='studio'&&settings&&!settings.pending){

@@ -136,7 +136,7 @@ test('the browser filter blocks research hair in old projects and preserves user
 test('neutral exports check hair hidden by wireframe, while invisible hair stays out of geometry',()=>{
   const look={groom:{cut:'custom',strandOnly:true},hair:'studio',shade:'wire'}
   const studio={root:{visible:false}}
-  for(const kind of ['animation','game','voice']){
+  for(const kind of ['animation','game','vrm','voice']){
     assert.equal(exportGroom(look,studio,kind),look.groom)
     assert.equal(exportGroom({...look,showHair:false},studio,kind),null)
     assert.equal(exportGroom({...look,head:'scarf'},studio,kind),null)

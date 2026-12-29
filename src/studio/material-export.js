@@ -4,7 +4,7 @@ import {zipSync,strToU8} from 'fflate'
 import {catalog,materialSlot} from './material-slots.js'
 import {exportGeometry,bakeOutfit} from './bake.js'
 import {groomMaps} from './fiber-maps.js'
-import {faceCapabilities} from './face-capabilities.js'
+import {faceCapabilities,textureSupport} from './face-capabilities.js'
 
 const maps=[
   ['BaseColor',0,null,'sRGB'],['Normal',2,null,'linear'],['Roughness',1,1,'linear'],
@@ -38,8 +38,9 @@ async function encode(canvas,data,w,h){
   return new Uint8Array(await png.arrayBuffer())
 }
 export async function textureBundle(stage,size,{state,faceOnly=false,progress=()=>{}}={}){
+  const support=textureSupport(stage.figure.body,faceOnly)
+  if(support.status!=='available')throw Error(support.reason)
   await stage.figure.surface.library.ready()
-  if(stage.figure.body.engine!=='epic')throw Error('Choose an editable character to bake individual tiles.')
   const geometry=exportGeometry(stage.figure)
   const canvas=document.createElement('canvas')
   const files={}
@@ -53,7 +54,7 @@ export async function textureBundle(stage,size,{state,faceOnly=false,progress=()
   }
   try{
     for(const tile of faceOnly?[0]:[0,1]){
-      const region=tile?'Body':'Face',id=1001+tile
+      const region=stage.figure.body.uvTiles[tile],id=1001+tile
       progress('Baking '+region.toLowerCase()+' textures…')
       await new Promise(r=>requestAnimationFrame(r))
       const {maps:images,w,h,groom,composite,motion}=bakeOutfit(stage,geometry,size,{tile})

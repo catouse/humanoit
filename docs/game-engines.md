@@ -13,6 +13,14 @@ A GLB carries standard glTF materials. The editor adds live effects on top, so s
 
 Exports made before 22 December 2026 store iris height in the alpha of the eye base color. Treat that alpha as height centered on 0.5, not as opacity, or export the character again.
 
+## VRM avatars
+
+Use **Export → VRM avatar** on a character that supports **Game-ready GLB**. The editor fits a neutral T-pose with 52 humanoid bones. The avatar keeps your character’s proportions and fitted outfit. You can keep editing after export. The current pose and motion clips stay in the project.
+
+Choose **VRM 1.0** unless your viewer requires **VRM 0.0**. Both formats include the 51 individual facial shapes along with controls for blinking, gaze, vowels and emotions. Vowels and emotions combine the fitted shapes. Try a blink and a smile in your viewer to check the result. The avatar uses glTF materials, so the notes on skin, eyes and hair above also apply.
+
+The file includes the author name you enter. Its permissions specify noncommercial use by the author only and prohibit redistribution. Source asset terms still apply. Review the [component terms](../LICENSES.md) before exporting.
+
 ## Colors in Godot
 
 Hair, brows, lashes, facial hair and the inside of the mouth keep their color in `COLOR_0`. Godot 4.7.2 imports it and leaves it switched off, so these parts come out white. Save this script in the project, choose it as **Import Script** in the import settings of the GLB, and import again:

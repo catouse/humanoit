@@ -1,4 +1,5 @@
 import {digitNames,digitLabel} from '../extremities/measure.js'
+import {garmentSupport} from './support.js'
 import {hasClothing} from './visibility.js'
 import {garmentDevice,pulloverOptimizer} from './cloth-host.js'
 import {featuredLooks,outfitLibrary,switchTop} from './library.js'
@@ -8,7 +9,7 @@ import {communityAccessories} from '../app/community.js'
 import {accessoryEditor,accessoryThumbnail} from './accessory-editor.js'
 import {attr,button,choose,div,h,icon,info,pressed,readFile,section,select,span,titleRow,tool} from '../app/ui.js'
 import {addGarment,createWardrobe,duplicateGarment,fabrics,moveGarment,removeGarment,
-  resetRegion,selectedGarment,setFabric,templates} from './wardrobe.js'
+  resetRegion,selectedGarment,setBandDigit,setFabric,templates} from './wardrobe.js'
 import {applyZfab} from './wardrobe-zfab.js'
 import {draftTrousers} from './trousers.js'
 import {garmentFields} from './panel-fields.js'
@@ -38,12 +39,21 @@ export function garmentLibrary(ctx){
     apply(s)
     ctx.clothing.showOutfit()
   },'commit',{panel:true})
+  function supported(pick,item){
+    const support=garmentSupport(ctx.runtime?.root,ctx.model,item,ctx.s.engine)
+    if(support.status!=='available'){
+      pick.disabled=true
+      pick.title=support.reason
+    }
+    return pick
+  }
   function card(preset){
     const {id,name,type,accessory}=preset
     const image=type==='accessory'?accessoryThumbnail(accessory.design):attr(h('img'),{src:'./thumbs/garments/'+(preset.slot?id:type)+'.webp',alt:''})
     const pick=button('',()=>add(s=>accessory?addAccessory(s,preset):addGarmentPreset(s,id)),'','garment-template','Add '+name)
     pick.append(image,span('',name,icon('Plus',14)))
-    if(preset.slot){
+    supported(pick,preset)
+    if(preset.slot&&!pick.disabled){
       pick.classList.add('garment-product')
       ctx.clothing.prepareCard(pick,()=>{
         const wardrobe=ctx.s.wardrobe
@@ -96,8 +106,8 @@ export function garmentLibrary(ctx){
     div('garment-sources',button('New accessory',()=>accessoryEditor(ctx),'Plus','secondary small'),
       button('Packages',()=>ctx.preferences('packages'),'Box','secondary small')),
     browserAccessories(communityAccessories).active().map(collection),remote,
-    div('garment-sources',load,button('New pattern',custom,'Plus','secondary small')),file,
-    button('Draft classic trousers',trousers,'Plus','secondary small'),
+    div('garment-sources',load,supported(button('New pattern',custom,'Plus','secondary small'),{type:'custom'})),file,
+    supported(button('Draft classic trousers',trousers,'Plus','secondary small'),{type:'custom'}),
     outfitLibrary(ctx)))
 }
 
@@ -259,7 +269,7 @@ function garmentHeader(ctx,item,key){
   if(metal){
     const digits=['Hands','Feet'].flatMap(area=>digitNames(area).map(d=>[d,digitLabel(area,d)]))
     const target=item.digit?select('Finger or toe',digits,item.digit,
-      value=>edit(w=>{selectedGarment(w).digit=value})):span('garment-title','Ankle')
+      value=>edit(w=>setBandDigit(selectedGarment(w),value))):span('garment-title','Ankle')
     const sides=select('Wear on',[['right','Right'],['left','Left'],['both','Both sides']],item.side,
       value=>edit(w=>{selectedGarment(w).side=value}))
     const focus=tool('Focus','Frame jewelry',()=>{
@@ -386,6 +396,13 @@ export function clothingPanel(ctx,legacyPanel){
   const wardrobe=ctx.s.wardrobe,items=wardrobe?.items||[]
   const area=div('param-body garment-inspector',header(ctx,items))
   const ui=ctx.clothing,item=wardrobe&&selectedGarment(wardrobe)
+  const {look,engine}=ctx.s
+  const legacy=[look.outer,look.bottom].filter(type=>type&&type!=='custom'&&type!=='none')
+  if(look.skirt&&(!look.bottom||look.bottom==='none'))legacy.push('skirt')
+  for(const piece of [...items,...legacy.map(type=>({type}))]){
+    const support=garmentSupport(ctx.runtime?.root,ctx.model,piece,engine)
+    if(support.status!=='available')area.append(info((piece.name||piece.type)+' · '+support.reason))
+  }
   if(item){
     const key=item.regions[item.region]?item.region:'whole'
     const sections=[]

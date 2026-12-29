@@ -110,7 +110,7 @@ test('covered downloads require agreement, reuse it for one revision and fail cl
   assert.deepEqual(await Promise.all([first,second]),[false,false])
   assert.deepEqual(downloads,['view.png','my-preset.json'])
   assert.equal(store.size,1)
-  const retry=download('fixture','a.obj')
+  const retry=download('fixture','a.vrm')
   dialogs[1].finish('cancel')
   assert.equal(await retry,false)
   const simulated=download('fixture','a.obj')
@@ -136,14 +136,14 @@ test('export disclosures describe the selected format and never interpolate proj
   for(const [key,expected] of [
     ['obj',/OBJ.*fitted shape.*topology/],['glb',/GLB.*fitted shape.*topology.*rig data/],
     ['animation',/animation GLB.*fitted character.*topology/],['bodyState',/your shape settings.*skeleton/],
-    ['game',/reduced skeleton/],['maps',/textures/],['<img src=x>',/Character exports/]
+    ['game',/reduced skeleton/],['vrm',/VRM avatar.*reduced skeleton/],['maps',/textures/],['<img src=x>',/Character exports/]
   ]){
     assert.equal(await ask(key),false)
     assert.match(prompts.at(-1),expected)
     assert.doesNotMatch(prompts.at(-1),/<img/)
   }
   const fitted=createExportConsent(true)
-  for(const kind of ['obj','templates','animation','glb','game','bodyState','faceState','assembly','faceCurves','maps']){
+  for(const kind of ['obj','templates','animation','glb','game','vrm','bodyState','faceState','assembly','faceCurves','maps']){
     assert.equal(await fitted(kind),false)
     assert.match(prompts.at(-1),/Unreal-Engine.txt/)
     assert.doesNotMatch(prompts.at(-1),/contain Epic geometry and UVs|rig data from that template/)

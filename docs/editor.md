@@ -71,6 +71,16 @@ With **Face fidelity** on, the standard head aims each eye separately so the eye
 
 **Release** keeps the expression. Editing gaze manually, undoing or loading a project releases the point. The project saves the eye pose. Idle and cursor motion remain independent preview effects.
 
+## Change one arm
+
+Open **Body → Params → Proportions**. Under **Arm side**, choose **Left** or **Right** from the character’s perspective. Adjust **Arm length**, **Upper arm width**, **Forearm width**, **Underarm fullness** or **Hand size**. The other arm keeps its shape.
+
+To lengthen just the forearm, open **Local contours → Joint placement**. Check the selected side, then increase **Forearm length** in millimetres. The same selection applies to arm contours. Shoulder span and other shared body controls still affect both sides.
+
+**Both** is the default. Switching back to **Both** preserves the difference. **Mixed** shows where the two sides differ and the number shows their average. Moving that slider sets both sides to the new value. To restore just one side, select it and click the reset arrow on that slider.
+
+In MCP, use `proportion.left.arm` for left arm length in percent or `contour.right.forearmLength` for right forearm length in millimetres. Use `proportion.arm` to set both arms together.
+
 ## Adjust chest volume independently
 
 In **Body → Params → Upper Torso → Breasts**, raise **Flat chest** to reduce volume without changing **Masculine/Feminine**. Try 50% first and check the side view. At 100% the surface follows the rib cage and the soft tissue motion fades out. If the chest is already flatter, it stays as it is. Choose **Left** or **Right** for an asymmetric edit. Return to 0% to recover the other shape settings.
@@ -244,6 +254,7 @@ Use **Save As** to choose a project folder and keep an editable copy before buil
 - **A character with motion** — In **Pose → Rigging**, choose **Build rig**. Shape editing locks while the rig is attached. Choose **Portable · 4 weights** for standard Three.js playback. Under **GLB motion**, select a clip and set its range or choose **Use full clip**, then **Export animation rig**. Choose **Remove rig** to edit proportions again.
 - **Surface detail** — Choose **Export → Material maps** for face and body PNGs or **Face textures** for the face alone. **Surface model** exports OBJ geometry only.
 - **A character for a game engine** — Choose **Export → Game-ready GLB**, then follow the [material setup guide](game-engines.md) for eyes, skin and hair.
+- **A VRM avatar** — Choose **Export → VRM avatar**. Keep **VRM 1.0** or choose **VRM 0.0** for an older viewer. Enter the author name to include in the file, then choose **Download VRM**. See [avatar details and permissions](game-engines.md#vrm-avatars).
 - **A model without textures** — Set **GLB textures** to **None · Geometry only** in the Export dialog before you choose a GLB. For a statue, choose **Closed shell** for game hair and **Solid** for brows and lashes, then export a **Game-ready GLB**. See [geometry only](game-engines.md#geometry-only).
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
 - **A character sheet** — Choose **Export → Character sheet** for one PNG with the front, three-quarter, left and back at the same scale. It uses the current pose, outfit and shading, and the PNG size and transparency from Settings. Without a set size it is 3840 px on its longest side.

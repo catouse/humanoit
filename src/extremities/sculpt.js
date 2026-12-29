@@ -10,6 +10,7 @@ import {applyToeGaps} from './foot-shape-gaps.js'
 import {applyFootResidual,fittedFootCage} from './foot-residual.js'
 import {applyToeBase} from './toe-base.js'
 import {toeSections} from './toe-sections.js'
+import {nailControlAvailable} from './nails.js'
 import {controlsFor,digitControls,fingers,toes} from './controls.js'
 
 const bell=(v,c,r)=>Math.exp(-((v-c)**2)/(r*r))
@@ -373,7 +374,13 @@ export function createDigitSculpt(data){
   const ring=digitSmoothing(adjacency,data.edgeRotations)
   const temp=new Float32Array(data.anchor.length)
   return function sculpt(rest,settings={},{deferCalves=false}={}){
-    const controls=['left','right'].map(side=>controlsFor(settings,side,'shape'))
+    const controls=['left','right'].map(side=>{
+      const values=controlsFor(settings,side,'shape')
+      if(values)for(const c of digitControls){
+        if(values[c.id]&&!nailControlAvailable(data,side,c))values[c.id]=0
+      }
+      return values
+    })
     const fitted=sculptDigits(rest,controls)
     return deferCalves?fitted:shapeCalves(data,fitted,controls)
   }

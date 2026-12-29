@@ -1,4 +1,5 @@
 import {fittedHeadScale} from './scale.js'
+import tables from '../epic/tables.js'
 import {mirrorVertex,motionMirror} from './symmetry.js'
 import {surfaceCoordinate} from '../epic/bind.js'
 import {migrateEye} from './eye-migration.js'
@@ -10,6 +11,7 @@ import {applyPartOffsets} from './part-offsets.js'
 import {dentalFrames,jawMatrix} from './dental-frame.js'
 import {createCoupling} from './coupling.js'
 import {createWeld} from './weld.js'
+import {headLandmarks} from '../epic/head-landmarks.js'
 import {headFrame as frame} from './projection.js'
 import {shapeCrowns,styleSmile} from './dental-identity.js'
 import {neckBlend} from './neck.js'
@@ -155,7 +157,7 @@ export async function loadHead(data,options={}){
   const rig=createRig(db,data.anchor),relief=createRelief(db)
   const express=expressionMap(db,browMechanics(db,rig,v=>toAnchor(data.anchor,db,v),data))
   const jointsOnly=expressionMap(db),volume=createTissue(data)
-  const {anchor}=data,bindInverse=frame(anchor).invert()
+  const {anchor}=data,bindInverse=frame(anchor,headLandmarks).invert()
   const compress=smileCorrective(db,anchor),blendNeck=neckBlend(anchor)
   const base=toAnchor(anchor,db,db.native)
   const precision=precisionLayer(db,anchor),closeLids=lidClosure(db,anchor)
@@ -395,7 +397,7 @@ export async function loadHead(data,options={}){
   function apply(rest,settings={},inspectTeeth=false,preview){
     presentation(settings,inspectTeeth,preview)
     const p=rest.positions.slice(),d=cached.anchor
-    const m=frame(p).multiply(bindInverse).elements
+    const m=frame(p,headLandmarks).multiply(bindInverse).elements
     for(let i=0;i<d.length;i+=3){
       const x=d[i]-anchor[i],y=d[i+1]-anchor[i+1],z=d[i+2]-anchor[i+2]
       p[i]+=m[0]*x+m[4]*y+m[8]*z
@@ -416,7 +418,8 @@ export async function loadHead(data,options={}){
     registerPreset(db,id,identity(settings),delta,listing.markers(settings).map(m=>m.vertex))
   }
   options.onProgress?.(1)
-  return {controls,presets,nativePresets,expressions,expressionPresets,teethControls,lashes,rawControls:db.raw,mappedExpressions:db.mappedExpressions,reliefCount:db.reliefCount??0,
+  const mappedExpressions=import.meta.env?.HUMANOIT_PROFILE_ONLY?db.mappedExpressions:tables['rig/mapping.json']
+  return {controls,presets,nativePresets,expressions,expressionPresets,teethControls,lashes,rawControls:db.raw,mappedExpressions,reliefCount:db.reliefCount??0,
     precisionOffset:precision.offset,facePreview,
     ...(db.dentalPins&&{migrateDental,dentalPins:db.dentalPins.flat()}),
     ...(db.eyeRings&&{migrateEye}),

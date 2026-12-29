@@ -8,6 +8,17 @@ export const layerSlots=[
   ...fabricKeys.map(k=>'mapBodyUnderwear'+k),
   ...fabricKeys.slice(0,2).map(k=>'mapChestUnderwear'+k)
 ]
+// Keep RGBA coverage for alpha-aware mip filtering. Transparent pixels
+// must contribute zero RGB weight, not darken the material under coverage.
+export function premultiplyLayerRGBA(channel){
+  for(let p=0;p<channel.length;p+=4){
+    const a=channel[p+3]/255
+    channel[p]=Math.round(channel[p]*a)
+    channel[p+1]=Math.round(channel[p+1]*a)
+    channel[p+2]=Math.round(channel[p+2]*a)
+  }
+  return channel
+}
 export function buildLayers(items,maxSize,attachments={}){
   const layers=layerSlots.filter(id=>items[id])
   const charts=posedSlots.filter(id=>items[id])
@@ -22,7 +33,7 @@ export function buildLayers(items,maxSize,attachments={}){
   let grid=1
   while(chartSize&&grid<4&&size%(2*grid)===0&&size>=chartSize*grid*2)grid*=2
   const depth=layers.length+Math.ceil(charts.length/(grid*grid))
-  const pixels=new Uint8Array(size*size*4*depth),indices={}
+  const pixels=new Uint8Array(size*size*4*depth),indices={},premultiplied={}
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
   const mask=layers.find(k=>k.startsWith('mapChest')&&attachments[k]?.collar)
@@ -36,6 +47,13 @@ export function buildLayers(items,maxSize,attachments={}){
       // Preserve the original black backdrop when no alpha mask was used.
       if(!mask&&charts.length)g.fillRect(0,0,size,size)
       g.drawImage(items[key],0,0,size,size)
+      if(chestKeys.some(c=>key==='mapChest'+c)&&attachments[key]?.collar===true){
+        const channel=g.getImageData(0,0,size,size).data
+        premultiplyLayerRGBA(channel)
+        premultiplied[key]=true
+        pixels.set(channel,i*size*size*4)
+        continue
+      }
     }else{
       const w=size/grid
       for(let j=0;j<grid*grid;j++){
@@ -48,7 +66,7 @@ export function buildLayers(items,maxSize,attachments={}){
     pixels.set(g.getImageData(0,0,size,size).data,i*size*size*4)
   }
   canvas.width=canvas.height=1
-  return {map:layerMap(pixels,size,depth),indices,size,grid,regional:!!layers.length,mask:indices[mask]}
+  return {map:layerMap(pixels,size,depth),indices,size,grid,regional:!!layers.length,mask:indices[mask],premultiplied}
 }
 function layerMap(pixels,size,depth){
   const map=new T.DataArrayTexture(pixels,size,size,depth)
@@ -92,7 +110,7 @@ function appendField(base,field){
 export function createLayers(){
   const uniforms={
     collarLayer:{value:-1},customLayers:{value:null},footLayer:{value:-1},
-    customChest:{value:new T.Vector3(-1,-1,-1)},customKnit:{value:new T.Vector3(-1,-1,-1)},
+    customChest:{value:new T.Vector3(-1,-1,-1)},customChestPremult:{value:new T.Vector3()},customKnit:{value:new T.Vector3(-1,-1,-1)},
     customCollar:{value:new T.Vector2(-1,-1)},customBlend:{value:0}
   }
   let current={},extra,combined
@@ -111,6 +129,7 @@ export function createLayers(){
     const ids=layerSlots.map(k=>current.indices?.[k]??-1)
     for(const [i,k] of ['customChest','customKnit','customCollar'].entries())
       uniforms[k].value.fromArray(ids,i*3)
+    uniforms.customChestPremult.value.fromArray(chestKeys.map(c=>current.premultiplied?.['mapChest'+c]?1:0))
   }
   function update(strength,field){
     if(field!==extra)bind(field)
@@ -122,11 +141,16 @@ export function createLayers(){
 
 export const layerGLSL=`
 uniform highp sampler2DArray customLayers;
-uniform vec3 customChest,customKnit;
+uniform vec3 customChest,customChestPremult,customKnit;
 uniform vec2 customCollar;
 uniform float customBlend,collarLayer;
 vec3 layerRGB(vec2 st,vec2 dx,vec2 dy,float layer){
   return textureGrad(customLayers,vec3(st,layer),dx,dy).rgb;
+}
+vec4 chestTexel(vec2 st,vec2 dx,vec2 dy,float layer,float premult){
+  vec4 texel=textureGrad(customLayers,vec3(st,layer),dx,dy);
+  if(premult<.5)return vec4(texel.rgb,1.);
+  return vec4(clamp(texel.rgb/max(texel.a,.00001),0.,1.),texel.a);
 }
 vec3 layerN(vec3 n){
   vec3 t=n*2.-1.;
@@ -139,12 +163,20 @@ void customDetail(inout vec3 color,inout float cavity,inout CustomChannels c,flo
   if(st.x>=1.)return;
   float chest=customBlend*collar;
   if(chest>0.){
-    if(customChest.x>=0.)color=mix(color,sRGBTransferEOTF(vec4(layerRGB(st,dx,dy,customChest.x),1.)).rgb,chest);
-    if(customChest.y>=0.){
-      c.ts=normalize(mix(c.ts,layerN(layerRGB(st,dx,dy,customChest.y)),chest));
-      c.normalAmount=mix(c.normalAmount,1.,chest);
+    if(customChest.x>=0.){
+      vec4 texel=chestTexel(st,dx,dy,customChest.x,customChestPremult.x);
+      color=mix(color,sRGBTransferEOTF(vec4(texel.rgb,1.)).rgb,min(chest,customBlend*texel.a));
     }
-    if(customChest.z>=0.)cavity=mix(cavity,layerRGB(st,dx,dy,customChest.z).r,chest);
+    if(customChest.y>=0.){
+      vec4 texel=chestTexel(st,dx,dy,customChest.y,customChestPremult.y);
+      float coverage=min(chest,customBlend*texel.a);
+      c.ts=normalize(mix(c.ts,layerN(texel.rgb),coverage));
+      c.normalAmount=mix(c.normalAmount,1.,coverage);
+    }
+    if(customChest.z>=0.){
+      vec4 texel=chestTexel(st,dx,dy,customChest.z,customChestPremult.z);
+      cavity=mix(cavity,texel.r,min(chest,customBlend*texel.a));
+    }
   }
 }
 // Underlayer maps can modulate the garment and its relief. The fitted panel's

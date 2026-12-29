@@ -1,6 +1,7 @@
 import {mountProjects} from '../../app/project-catalog.js'
 import {problem} from '../project-file.js'
 import {handles} from './handles.js'
+import {directoryPicker} from '../directory-picker.js'
 import {browserProjects} from './projects.js'
 import {listHairstyles,readHairstyle} from './hairstyles.js'
 import {companionFolder,companionProjects} from './companion-projects.js'
@@ -10,7 +11,7 @@ const permission={mode:'readwrite'}
 const changed=()=>problem(409,'The Projects folder changed. Choose a folder and save a new copy.')
 const selectFolder=()=>{
   if(!window.showDirectoryPicker)throw Error('Open this editor in a browser that supports folder access.')
-  return window.showDirectoryPicker({id:'humanoit-projects',...permission})
+  return directoryPicker('humanoit-projects-readwrite',()=>window.showDirectoryPicker({id:'humanoit-projects',...permission}))
 }
 
 // Serialize changes to the remembered folder and writes from other tabs.

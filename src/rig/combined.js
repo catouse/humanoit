@@ -7,6 +7,7 @@ import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.js'
 import {buildDentition} from '../head/dentition.js'
 import {tongueFit} from '../head/tongue-fit.js'
 import {posedJaws} from '../head/dental-frame.js'
+import {frameVertices,headLandmarks} from '../epic/head-landmarks.js'
 import {headFrame} from '../head/index.js'
 
 const jointMap=(body,names)=>Int32Array.from(names,n=>body.jointNames.indexOf(n))
@@ -44,7 +45,7 @@ function accessoryFrames(b,m,space){
   return delta=>{
     if(frames.has(delta))return frames.get(delta)
     const anchor=anchors[index^=1]
-    for(const id of [9958,15954,2949,2970]){
+    for(const id of frameVertices){
       const j=3*id
       u.fromArray(delta,j)
       v.fromArray(m.head.anchor,j).add(u).toArray(anchor,j)
@@ -67,7 +68,7 @@ function basis(b,m,face){
   frame.decompose(new T.Vector3(),orient,s)
   orient.normalize()
   const root=m.rest.headProjection?new T.Matrix4().fromArray(m.rest.headProjection):
-    headFrame(m.restPositions).multiply(headFrame(b.anchor).invert())
+    headFrame(m.restPositions,headLandmarks).multiply(headFrame(b.anchor,headLandmarks).invert())
   const scale=(s.x+s.y+s.z)/3
   // The follower seats each accessory at rest. In a coupled head, skinning
   // transports eye and tooth displacements with the fitted face. Lash

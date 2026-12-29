@@ -73,7 +73,7 @@ test('global size scales the exported skin, joint and accessory together, once p
 })
 
 test('the fitted height and its target stay independent of global size',()=>{
-  const body={controls:[{id:0,label:'Height',metric:true}]},model={values:[168]}
+  const body={controls:[{id:0,measure:'height',label:'Height',metric:true}]},model={values:[168]}
   const ctx={body,model,s:{targets:{0:170}},bounds:{}}
   const original=measurementRows(ctx)
   assert.equal(original.length,1)

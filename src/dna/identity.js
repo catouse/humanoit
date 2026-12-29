@@ -1,5 +1,6 @@
 import {fittedHead} from '../head/performance.js'
 import {surfaceCoordinate} from '../epic/bind.js'
+import {headLandmarks} from '../epic/head-landmarks.js'
 import {restoreHeadFrame} from '../head/projection.js'
 import {poseTorso,shapeTorso} from '../epic/torso.js'
 import {activeDetail} from '../epic/breasts.js'
@@ -12,7 +13,7 @@ import {stanceSolver} from '../epic/stance.js'
 import {digitAngles} from '../extremities/angles.js'
 import {createFolds} from '../extremities/folds.js'
 import {normals,extent} from '../math/mesh.js'
-import {tapeSamples,readMeasures} from '../epic/tapes.js'
+import {tapeSamples,readMeasures,namedTapes} from '../epic/tapes.js'
 import {requireDNA} from './format.js'
 import {modernSkin} from './compatibility.js'
 
@@ -246,7 +247,7 @@ export function createIdentity(b,rig,mesh,archive,editor){
       const joints=displaced(restJoints,fitted.restJoints,baseline.restJoints,intensity,zero?.restJoints)
       let headProjection=fitted.rest.headProjection?.map(x=>x*(fitted.headMultiplier??1))
       if(editor.calibrateHead&&headProjection&&b.anchor){
-        headProjection=restoreHeadFrame(b.anchor,positions,headProjection,baseline.head,fitted.head)
+        headProjection=restoreHeadFrame(b.anchor,positions,headProjection,baseline.head,fitted.head,headLandmarks)
         // Surface joints are evaluated *after* the final vertex matrix
         // in EvaluateState. Preserve the original attachment offset at
         // full strength and let it vanish at zero strength.
@@ -273,7 +274,7 @@ export function createIdentity(b,rig,mesh,archive,editor){
     const out=digits.finish(pose(rest,id,posed),options.digits,{rest,ground:options.ground!==false})
     poseTorso(b,rest,out,preview??options.posePreview)
     return {...out,digits:options.digits,normals:normals(out.positions,b.triangles,normal),restPositions:rest.positions,
-      restJoints:rest.joints,restRotations,rest,head:rest.head,creatorValues:unshaped.values,values:rest.values,samples:rest.samples,
+      restJoints:rest.joints,restRotations,rest,head:rest.head,creatorValues:unshaped.values,values:rest.values,samples:rest.samples,tapes:namedTapes(rest),
       stature:rest.stature,raw:rest.raw,globals:rest.globals}
   }
   return {...neutral,evaluate}

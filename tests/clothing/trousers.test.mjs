@@ -27,10 +27,17 @@ function mannequin(scale=1){
       positions.push(scale*.001*(cx+rx*Math.cos(a)),scale*.001*y,scale*.001*rz*Math.sin(a))
     }
   }
-  for(let y=840;y<1200;y+=10)ring(0,y,y>970?152:180,115)
+  const waist={cm:84*scale,samples:[]}
+  for(let y=840;y<1200;y+=10){
+    if(y===1050){
+      const i=positions.length/3
+      waist.samples.push([i,i+1,i+2,1,0,0])
+    }
+    ring(0,y,y>970?152:180,115)
+  }
   for(let y=70;y<840;y+=10)for(const sign of [-1,1])ring(sign*95,y,y>660?81:53,y>660?99:70)
   const p=Float32Array.from(positions)
-  const frame={positions:p,restPositions:p.slice(),joints,restJoints:joints,stature:180*scale}
+  const frame={positions:p,restPositions:p.slice(),joints,restJoints:joints,stature:180*scale,tapes:{waist}}
   return {body:{jointNames},frame}
 }
 

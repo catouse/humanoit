@@ -1,5 +1,11 @@
 // Shared by the editor and the exported manifests. Never copy character
 // state, reference images, fitted IDs or brush strokes into this report.
+export function textureSupport(body,faceOnly=false){
+  if(body.uvTiles?.[0]!=='Face')return {status:'unsupported',reason:'Texture export needs a face tile at UV 1001.'}
+  if(!faceOnly&&body.uvTiles[1]!=='Body')return {status:'unsupported',reason:'Material maps need a body tile at UV 1002.'}
+  return {status:'available',reason:'The character supplies the requested UV tiles.'}
+}
+
 export function expressionMetadata({shapes,poseGrid,gameMix}){
   const count=shapes?.length??0
   if(!count)return {shapes:0,limitations:['Local calibration']}

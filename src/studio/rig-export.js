@@ -7,6 +7,8 @@ import {expressionAtlas} from './expression-atlas.js'
 import {expressionMetadata,faceCapabilities} from './face-capabilities.js'
 import {imageCard,removeTextures} from './plain-materials.js'
 import {portableTangents,shapeNormals} from '../rig/surface.js'
+import {rigSupport} from '../rig/schema.js'
+import {reduceGameRig} from '../rig/game.js'
 import {neutralStockings,stockingBinder,visibleGarments,garmentReport,isFittedStocking} from '../rig/garments.js'
 import {portableNailFilm} from '../extremities/finger-nail-film.js'
 import * as T from 'three'
@@ -64,7 +66,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],te
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
   out.name=title
-  const {root,bones,skeleton}=assembly??posedRig(b,m)
+  const {root,bones,skeleton}=assembly??(rigged?posedRig(b,m):{})
   if(rigged)out.add(root)
   const g=exportGeometry(figure)
   // Without a skin image there is nothing to project hair onto. Keep the strands.
@@ -106,7 +108,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],te
     return mesh
   }
   const origin=figure.group,local=new T.Matrix4(),owners=[]
-  const head=bones[b.jointNames.indexOf('head')]
+  const head=bones?.[b.jointNames.indexOf('head')]
   const geometries=[g],baked=[],fabrics=garmentMaterials()
   let bindCloth,bindImport,cuticle
   function addGarment(geometry,mat,owner,name,inactiveMarks=0){
@@ -215,7 +217,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],te
     for(const geometry of geometries)geometry.dispose()
     for(const layer of baked)layer.dispose()
     for(const texture of new Set([material.map,material.roughnessMap,material.normalMap]))texture?.dispose()
-    material.dispose();skeleton.dispose()
+    material.dispose();skeleton?.dispose()
   }
   try{
     const bodyMesh=bind(g,material,'Fitted body')
@@ -255,11 +257,16 @@ function scaleExport(out,state){
 }
 
 export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments,textures=true}={}){
+  const b=stage.figure.body,m=stage.model
+  const support=rigSupport(b,m,rig?.game?'game':rig?'animation':'glb',rig??{})
+  if(support.status!=='available')throw Error(support.reason)
   await stage.figure.surface.library.ready()
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   let assembly,stats
-  const b=stage.figure.body,m=stage.model
-  if(rig){
+  if(rig&&b.assemble){
+    assembly=b.assemble(posedRig(b,m),{model:m,portrait:stage.figure.portrait,shapes:rig.shapes})
+    stats={changed:0}
+  }else if(rig){
     const [{joinRig},{reduceWeights}]=await Promise.all([import('../rig/combined.js'),import('../rig/reduce.js')])
     const head=performanceSettings(rig.state)
     assembly=joinRig(posedRig(b,m),b,m,head)
@@ -319,7 +326,6 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
         rigInfo.maxInfluences=Math.max(rigInfo.maxInfluences,layer.maxInfluences??0)
       }
       if(rig.game){
-        const {reduceGameRig}=await import('../rig/game.js')
         reduceGameRig(out,assembly,typeof rig.game==='object'?rig.game:undefined)
       }
       if(rig.lod){
@@ -355,12 +361,17 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
         writeFiberMorphs(writer,mesh,definition)
       }
     }))
-    scaleExport(out,state)
+    const vrm=rig?.game?.vrm
+    const avatar=vrm&&(await import('../rig/vrm.js')).prepareVrm(out,assembly,{
+      ...vrm,name:state.name?.trim()||title,scale:globalScale(state)
+    })
+    if(!avatar)scaleExport(out,state)
     const bytes=new Uint8Array(await exporter.parseAsync(out,{binary:true,onlyVisible:true,trs:true,animations}))
     const orderTextures=stage.look?.faceFidelity===true
     if(!rig&&!orderTextures)return bytes
     const {compactGlb}=await import('../rig/sparse.js')
-    return compactGlb(bytes,{orderTextures,posed:!rig})
+    const file=compactGlb(bytes,{orderTextures,posed:!rig})
+    return avatar?avatar(file):file
   }finally{dispose()}
 }
 export async function obj(stage,title,state){

@@ -1,3 +1,5 @@
+import {namedTapes} from './tapes.js'
+import {headLandmarks,headRanges} from './head-landmarks.js'
 import {shapeContour} from './contour.js'
 import {shapeProportions} from './proportions.js'
 import {displacement,poseTorso,shapeTorso} from './torso.js'
@@ -6,6 +8,7 @@ import {fitSections} from '../survey/sections.js'
 import {applySurveyCorrection} from "../survey/correct.js"
 import {createExtremities} from '../extremities/index.js'
 import {attachSoles,fittedSoles} from './soles.js'
+import {rigSupport} from './exports.js'
 import {applyLowerLeg,finishKnees,shapeCalves} from '../extremities/lower-leg.js'
 import {footResidualRevision} from '../extremities/foot-residual.js'
 import {controlsFor} from '../extremities/controls.js'
@@ -40,6 +43,8 @@ export async function loadEpic(options={}){
   if(display)display.topology=topology(data.vertexCount,display.triangles)
   attachSoles(data,display)
   data.poseSkin=poseSkin
+  data.rigSupport=rigSupport
+  data.uvTiles=['Face','Body']
   const fitter=createShape(data),pose=stanceSolver(data,createPoser(data)),refine=createSculptor(data),clean=createBindCleanup(data)
   const {ranges,controls,rangeTable}=createRanges(data,fitter)
   const digits=createExtremities(data)
@@ -149,10 +154,10 @@ export async function loadEpic(options={}){
     out.kneeFold=finishKnees(data,rest,legs,options.digits)
     const n=normals(out.positions,data.triangles,normal)
     return {...out,seated,digits:options.digits,head:rest.head,normals:n,restPositions:rest.positions,restBodyPositions:contourRest.positions,restJoints:rest.joints,restRotations:rest.rotations,
-      shinDefinition:shinGain(options.detail),creatorValues:base.values,creatorSamples:base.samples,values:rest.values,samples:rest.samples,stature:rest.stature,raw:rest.raw,globals:rest.globals,rest}
+      tapes:namedTapes(rest),shinDefinition:shinGain(options.detail),creatorValues:base.values,creatorSamples:base.samples,values:rest.values,samples:rest.samples,stature:rest.stature,raw:rest.raw,globals:rest.globals,rest}
   }
   if(options.native??(!options.bytes&&typeof window!=='undefined'))await enableReference()
   options.onProgress?.(1)
-  return {...data,...display,solesForSkin:fittedSoles,engine:'epic',presets,poses,controls,evaluate,designRest,fitter,ranges,rangeTable,enableHead,enableReference,get native(){return native},get nailMask(){return digits.nailMask},
+  return {...data,...display,landmarks:headLandmarks,headRanges,solesForSkin:fittedSoles,engine:'epic',presets,poses,controls,evaluate,designRest,fitter,ranges,rangeTable,enableHead,enableReference,get native(){return native},get nailMask(){return digits.nailMask},
     get head(){return head}}
 }

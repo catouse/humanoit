@@ -14,7 +14,7 @@ export function pendingExportTerms(ctx,kind){
   return terms
 }
 
-export async function download(data,name,type='application/octet-stream',{kind,covered=/\.(?:glb|gltf|obj|zip|face|body|mhb|mha|uhmotion)$/i.test(name)||type==='application/zip'}={}){
+export async function download(data,name,type='application/octet-stream',{kind,covered=/\.(?:glb|gltf|vrm|obj|zip|face|body|mhb|mha|uhmotion)$/i.test(name)||type==='application/zip'}={}){
   if(/\.dna$/i.test(name))return false
   if(covered&&!await confirmExport(kind))return false
   const blob=data instanceof Blob?data:new Blob([data],{type})

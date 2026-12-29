@@ -41,7 +41,7 @@ export function getEngine(key,onProgress){
     }
     const {loadBody,controls,defaults,presets,poses}=await import('../body/index.js')
     const data=await loadBody({onProgress})
-    return {...data,engine:'momentum',controls:controls.map(c=>({...c,metric:c.id==='height',group:c.group==='Body'?'Global':c.group})),defaults,presets,poses,
+    return {...data,engine:'momentum',controls:controls.map(c=>({...c,group:c.group==='Body'?'Global':c.group})),defaults,presets,poses,
       triangles:data.indices}
   }).catch(e=>{delete cache[key];throw e})
   return cache[key]

@@ -31,7 +31,7 @@ export function researchHair(groom,asset,assetId){
 export function exportGroom(look,studio,kind){
   if(kind==='assembly')return look.groom
   if(kind==='glb'||kind==='obj')return studio?.root.visible?look.groom:null
-  if(!['animation','game','voice'].includes(kind))return null
+  if(!['animation','game','vrm','voice'].includes(kind))return null
   const covered=look.clothing!==false&&look.head&&look.head!=='none'
   return look.hair==='studio'&&look.showHair!==false&&!covered?look.groom:null
 }

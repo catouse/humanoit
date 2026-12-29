@@ -22,7 +22,7 @@ export function exportGeometry(figure){
   out.setAttribute('normal',expandAttribute(figure.exportNormals(),map))
   const uv=Float32Array.from(b.nativeOnly?b.uv:b.tileUV??b.uv)
   if(b.tileUV)out.setAttribute('uv1',new T.BufferAttribute(b.uv.slice(),2))
-  if(!b.tileUV&&b.engine==='epic')for(let i=0;i<uv.length;i+=2)uv[i]*=.5
+  if(!b.tileUV&&b.uvTiles?.length>1)for(let i=0;i<uv.length;i+=2)uv[i]/=b.uvTiles.length
   out.setAttribute('uv',new T.BufferAttribute(uv,2))
   return out
 }
@@ -61,17 +61,23 @@ function materialMap(pixels,w,h,name,srgb=false){
   tex.generateMipmaps=true;tex.needsUpdate=true
   return tex
 }
+function hasApertureMask(features){
+  if(!features)return false
+  for(let i=0;i<features.count;i++)if(features.getY(i)>0)return true
+  return false
+}
 export function bakeOutfit(stage,geometry,resolution=2048,{tile=null,onGroom,projection,preview=false,expressionAtlas}={}){
   const {figure,renderer}=stage,{surface,body}=figure
   if(surface.overrides?.pending)throw Error('Skin maps are still loading. Retry the export when the preview is ready.')
   const motion=!preview&&tile===0&&stage.look.faceFidelity&&surface.motion?.active
   const mode=stage.look.shade
-  const tiles=body.engine==='epic'?2:1
+  const tiles=body.uvTiles?.length??1
   const single=tile!==null
-  const aperture=stage.look.faceFidelity===true&&body.engine==='epic'&&mode==='studio'
+  const aperture=stage.look.faceFidelity===true&&mode==='studio'
     &&stage.look.renderStyle!=='anime'&&(!single||preview&&tile===0)
+    &&hasApertureMask(surface.attributes.features)
   const h=Math.min(resolution,Math.floor(renderer.capabilities.maxTextureSize/tiles)),w=single?h:h*tiles
-  const visibility=mode==='studio'&&tile!==1&&body.engine==='epic'&&groomVisibility(figure,geometry,stage.look,!single)
+  const visibility=mode==='studio'&&tile!==1&&figure.portrait?.face&&groomVisibility(figure,geometry,stage.look,!single)
   const uvMesh=geometry.clone()
   if(visibility)uvMesh.setAttribute('fiberAccess',new T.BufferAttribute(visibility,1))
   if(body.tileUV)uvMesh.setAttribute('paintUV',new T.BufferAttribute(body.tileUV,2))

@@ -1,3 +1,4 @@
+import {bodyControl} from '../character/body-controls.js'
 import {setFaceIdentity} from './face-recipe.js'
 import {settings as groomSettings} from '../hair-studio/curves.js'
 import {bodyPreset,donorsFor} from './studio-presets.js'
@@ -265,9 +266,12 @@ export function bindRuntime(ctx){
     return frame
   }
   ctx.rangeTable=()=>{
-    if(ctx.s.engine!=='epic')return []
-    if(!ctx.activeFile)return ctx.body.native.ranges(ctx.s.ranges)
-    return ctx.body.native.ranges({...ctx.s.ranges,scale:ctx.activeFile.scale||1,height:(ctx.model.creatorValues||ctx.model.values)[0],target:ctx.s.targets[0]})
+    const {native}=ctx.body
+    if(!native?.ranges)return []
+    const height=bodyControl(ctx.body,'height',{metric:true})
+    if(!ctx.activeFile||!height)return native.ranges(ctx.s.ranges)
+    return native.ranges({...ctx.s.ranges,scale:ctx.activeFile.scale||1,
+      height:(ctx.model.creatorValues||ctx.model.values)[height.id],target:ctx.s.targets[height.id]})
   }
   ctx.restoreAssets=async()=>{
     await ctx.stage.figure.surface.overrides.restore(ctx.s.attachments,getAsset,ctx.stage.renderer.capabilities.maxTextureSize)

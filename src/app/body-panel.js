@@ -1,3 +1,4 @@
+import {armControl,armValue,setArmValue} from '../epic/arm-controls.js'
 import {ageControl,ageOf,setAge} from '../character/age.js'
 import {contourGroups} from '../epic/contour.js'
 import {proportions,editProportions} from '../epic/proportions.js'
@@ -53,6 +54,37 @@ function regionalIdentity(ctx){
   return section(ctx,'Regional identity',[info('Advanced Humanoit controls for Creator’s local shape modes. The ±3 editing interval is a studio setting. Paired limbs change together.'),selectRegion,...rows])
 }
 
+function armSwitcher(ctx){
+  const select=choose('Arm side',[['both','Both'],['left','Left'],['right','Right']],ctx.armSide??'both',side=>{
+    ctx.armSide=side
+    ctx.panel(true)
+  })
+  return [row('Arm side',select),info('Only arm controls follow the side selection.')]
+}
+
+function armSlider(ctx,field,key,group){
+  const {id,label}=field,side=ctx.armSide??'both'
+  const sides=side==='both'?['left','right']:[side]
+  const values=s=>sides.map(k=>armValue(s.detail[key],id,k))
+  const get=k=>armValue(ctx.s.detail[key],id,k)
+  const read=()=>side==='both'?(get('left')+get('right'))/2:get(side)
+  const edit=s=>key==='proportions'?editProportions(s.detail):(s.detail[key]??={})
+  const write=(v,phase)=>ctx.edit(s=>setArmValue(edit(s),id,side,v),phase)
+  return slider(ctx,field,read,write,{
+    aria:group+' '+label,saved:values,
+    inspect:{side,valid:()=>!ctx.fixed&&(ctx.armSide??'both')===side},
+    mixed:()=>side==='both'&&get('left')!==get('right'),
+    restore:base=>ctx.edit(s=>{
+      const record=edit(s),saved=base.detail[key]
+      if(side!=='both')return setArmValue(record,id,side,armValue(saved,id,side))
+      for(const k of [id,'left.'+id,'right.'+id]){
+        if(saved?.[k]===undefined)delete record[k]
+        else record[k]=saved[k]
+      }
+    })
+  })
+}
+
 function contourPanel(ctx){
   const groups=Object.keys(contourGroups)
   const selected=ctx.contourRegion??groups[0]
@@ -62,26 +94,35 @@ function contourPanel(ctx){
     ctx.panel(true)
   })
   const rows=contourGroups[selected].map(field=>{
+    if(armControl(field.id))return armSlider(ctx,field,'localContours',selected)
     const read=s=>s.detail.localContours?.[field.id]??0
     return slider(ctx,field,()=>read(ctx.s),(value,phase)=>ctx.edit(s=>{
       (s.detail.localContours??={})[field.id]=value
     },phase),{saved:read,aria:selected+' '+field.label})
   })
+  const arms=contourGroups[selected].some(field=>armControl(field.id))
+  if(arms)rows.unshift(...armSwitcher(ctx))
   const clear=button('Reset section',()=>ctx.edit(s=>{
-    if(s.detail.localContours)for(const {id} of contourGroups[selected])delete s.detail.localContours[id]
+    const record=s.detail.localContours,side=ctx.armSide??'both'
+    if(record)for(const {id} of contourGroups[selected]){
+      if(armControl(id))setArmValue(record,id,side,0)
+      if(side==='both'||!armControl(id))delete record[id]
+    }
   },'commit',{panel:true}),'RotateCcw','secondary fill')
   return section(ctx,'Local contours',[location,...rows,clear,
-    info('The surface curves between sections on both sides of the body. Positive values extend the chosen edge.')])
+    info(arms?'Positive values extend the chosen edge.':'The surface curves between sections on both sides of the body. Positive values extend the chosen edge.')])
 }
 
 function shapeControls(ctx){
   const panel=div('pad')
   const controls=proportions.map(field=>{
+    if(armControl(field.id))return armSlider(ctx,field,'proportions','Proportions')
     const read=s=>s.detail.proportions?.[field.id]??0
     return slider(ctx,field,()=>read(ctx.s),(value,phase)=>ctx.edit(s=>{
       editProportions(s.detail)[field.id]=value
     },phase),{saved:read,aria:'Proportions '+field.label})
   })
+  controls.splice(proportions.findIndex(field=>armControl(field.id)),0,...armSwitcher(ctx))
   const {proportions:values,proportionVersion}=ctx.s.detail
   if(!isRigged(ctx.s)&&!proportionVersion&&values&&Object.keys(values).length){
     controls.unshift(button('Separate hands and hips',()=>ctx.edit(s=>{
@@ -144,7 +185,7 @@ function param(ctx,c){
       ['preset','prior','sourceRaw','targets','layers','blend'].every(key=>JSON.stringify(s[key])===JSON.stringify(base[key]))
     s.solved=same?base.solved?.slice()??null:null
   },'commit',{range:true})
-  const pin=epic&&!c.diagnostic?tool('Pin','Pin '+c.label,()=>pinSet(ctx,[k],!locked()),'pin'):null
+  const pin=c.pinnable&&!c.diagnostic?tool('Pin','Pin '+c.label,()=>pinSet(ctx,[k],!locked()),'pin'):null
   const value=()=>ctx.model.values[k]
   const measured=()=>(ctx.model.creatorValues||ctx.model.values)[k]
   const title=()=>{
@@ -201,7 +242,7 @@ function sizeControl(ctx){
   const control=slider(ctx,globalSize,read,set,{saved:globalScale,ends:ctx.showEnds})
   const height=info('')
   ctx.watch(()=>{
-    const raw=fittedHeight(ctx.model),unit=ctx.units
+    const raw=fittedHeight(ctx.body,ctx.model),unit=ctx.units
     const format=v=>round(v*unitFactor[unit],2)+' '+unit
     const scale=read()
     const original=scale===1?'':' ('+format(raw)+' before scaling)'
@@ -257,8 +298,8 @@ export function bodyParams(ctx){
       div('pad',button('Fit parametric body',()=>ctx.convertFixed(),'UserRound','secondary fill')))
   }
   for(const [group,controls] of Object.entries(groupBy(ctx.body.controls))){
-    const ids=controls.filter(c=>!c.diagnostic).map(c=>c.id)
-    const pin=epic&&ids.length&&!ctx.fixed?tool('Pin','Pin '+group+' group',e=>{
+    const ids=controls.filter(c=>c.pinnable&&!c.diagnostic).map(c=>c.id)
+    const pin=ids.length&&!ctx.fixed?tool('Pin','Pin '+group+' group',e=>{
       e.preventDefault();e.stopPropagation()
       pinSet(ctx,ids,!ids.every(k=>pinned(ctx.s,k)))
     },'pin group-pin'):null

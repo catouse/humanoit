@@ -54,6 +54,21 @@ export function insideCheckout(home,checkout){
   return home===checkout||home.startsWith(checkout+sep)
 }
 
+// The loader compares paths exactly, so return the path as the disk spells it.
+// An existing folder can be a link, or differ in case from the path typed.
+export async function realHome(home){
+  return realpath(home).catch(async()=>join(await realpath(resolve(home,'..')),basename(home)))
+}
+
+// ~/Humanoit is the checkout itself when the repository was cloned to
+// ~/humanoit and the disk ignores case.
+export async function defaultHome(candidates,checkout){
+  for(const home of candidates){
+    if(home&&!insideCheckout(await realHome(home).catch(()=>home),checkout))return home
+  }
+  return candidates.at(-1)
+}
+
 export function plan(manifest){
   const files=manifest?.files
   if(manifest?.version!==1||!files||typeof files!=='object')throw Error('The manifest has an unexpected format.')
@@ -135,18 +150,19 @@ async function question(text){
 async function main(){
   const args=parseArgs(process.argv.slice(2))
   const source=(args.source||defaultSource).replace(/\/$/,'')
+  const checkout=await realpath(root)
   let home=args.home
   if(!home){
-    const fallback=await currentHome()||join(homedir(),'Humanoit')
+    const folders=['Humanoit','HumanoitAssets'].map(name=>join(homedir(),name))
+    const fallback=await defaultHome([await currentHome(),...folders],checkout)
     if(args.yes)home=fallback
     else home=(await question('Private asset directory ['+fallback+']: ')).trim()||fallback
   }
   home=resolve(home.replace(/^~(?=\/|$)/,homedir()))
   const parent=await stat(resolve(home,'..')).catch(()=>null)
   if(!parent?.isDirectory())throw Error('The parent directory does not exist: '+resolve(home,'..'))
-  // The loader rejects a path that has a symbolic link, so save the real path.
-  home=join(await realpath(resolve(home,'..')),basename(home))
-  if(insideCheckout(home,await realpath(root)))throw Error('Choose a directory outside the checkout: '+home)
+  home=await realHome(home)
+  if(insideCheckout(home,checkout))throw Error('Choose a directory outside the checkout: '+home)
   console.log('Source: '+source+'\nTarget: '+home)
   await confirmTerms({accepted:args.acceptTerms,ask:process.stdin.isTTY?question:null})
   await install({home,source})

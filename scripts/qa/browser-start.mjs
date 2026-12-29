@@ -170,4 +170,16 @@ try{
     assert.deepEqual(errors,[])
     await page.close()
   }
+  // A quarantined chunk fails both preload and dynamic import. The user
+  // must be able to retry after the missing file has been restored.
+  const missing=await browser.newPage({serviceWorkers:'block'})
+  const stage='**/assets/stage-*.js'
+  await missing.route(stage,route=>route.fulfill({status:404,body:'Missing'}))
+  await missing.goto(origin+'/editor?preset=asian&motion=off',{waitUntil:'domcontentloaded'})
+  await missing.locator('#loading [role=status]').filter({hasText:'The editor could not start'}).waitFor()
+  await missing.unroute(stage)
+  await missing.getByRole('button',{name:'Try again'}).click()
+  await missing.waitForFunction(()=>document.documentElement.dataset.ready==='true')
+  await missing.close()
+  console.log('Missing stage module and recovery passed')
 }finally{await browser.close();server?.close()}

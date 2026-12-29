@@ -10,8 +10,7 @@ import {defaultRegion,editRegion,maxBandHeight,maxIndentation,packWardrobe,setBa
 import {materialControls,shaderOptions,stockingFoldSlot} from './shader-settings.js'
 import {damageHold,damageRegions,surfaceFamily,templates} from './definitions.js'
 import {canUpgradeSheerKnit,upgradeSheerKnit} from './stocking-material.js'
-import {isBandStack} from '../content/accessories.js'
-import {toes} from '../extremities/controls.js'
+import {bandHeightFloor,isBandStack} from '../content/accessories.js'
 
 const find=(state,id)=>state?.wardrobe?.items.find(item=>item.id===id)
 const field=(key,label,min,max,step=1,unit='%',initial=0)=>({key,label,min,max,step,unit,default:initial})
@@ -148,13 +147,13 @@ export function garmentFields(ctx,item,key,active){
       {key:'color',type:'color',label:'Tint'},field('roughness','Roughness',0,1,.01,''),
       field('metalness','Metalness',0,1,.01,'')
     ]))]
-    const fit=[field('height',item.digit?'Along digit':'Ankle height',0,100),
+    const fit=[field('height',item.digit?'Along digit':'Ankle height',bandHeightFloor(item.digit),100,.1),
       field('scale',item.digit?'Band width':'Cuff height',40,150),
       field('thickness','Metal thickness',.5,4,.05,'mm'),
       field('roundness','Roundness',0,100),
       field('clearance','Clearance',0,5,.01,'mm')]
     if(isBandStack(item.accessory.design))fit.push(field('bandShadow','Band shadow',0,100))
-    if(toes.includes(item.digit))fit.push(field('inclination','Band tilt',-15,15,.5,'°'))
+    if(item.digit)fit.push(field('inclination','Band tilt',-15,15,.5,'°'))
     if(!item.digit||item.accessory.design.paths.length)fit.push(field('turn','Rotation',-180,180,1,'°'))
     return [group('Placement',fields('fit',fit))]
   }

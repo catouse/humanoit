@@ -45,6 +45,7 @@ import {knownEngine,savedEngine,UnsupportedEngine} from './studio-presets.js'
 import {bindRuntime,engineFor,openPreset,stateFor} from './runtime.js'
 import {editorSession} from '../automation/session.js'
 import {projectWorkspace,previousWorkspace,readWorkspaceProject} from './projects.js'
+import {rememberTabWorkspace,tabSavedProject,workspaceFileTarget} from './workspace-identity.js'
 import {bindDialogs} from './dialogs.js'
 import {h,span,button,$,readFile,download,slug} from './ui.js'
 import {preference} from './preferences.js'
@@ -312,6 +313,7 @@ const ctx={
     ctx.footCloseUp=null
     ctx.gazeGoal=null
     if(newProject){
+      ctx.armSide='both'
       ctx.resumeDynamic=null
       if(ctx.assistant.enabled&&!ctx.assistant.openingProject(assistantSignal))ctx.assistant.leaveProject()
     }
@@ -862,7 +864,9 @@ export async function start(choice,previousEntry=history.state){
   try{
     ctx.saved=await listProjects().catch(()=>[])
     const workspace=choice||(requestedFile?{file:requestedFile}:previousWorkspace())
-    const record=workspace?.id?ctx.saved.find(row=>row.id===workspace.id):workspace?null:lastSavedProject(ctx.saved)
+    // A tab may restore only the project identity it carried itself. The
+    // browser-wide saved selection is a library highlight, not startup state.
+    const record=tabSavedProject(workspace,ctx.saved)
     const prev=record?.state
     let origin
     const key=params.get('source')==='creator'?'neutral':params.get('preset')||choice?.preset||preview?.key
@@ -915,8 +919,10 @@ export async function start(choice,previousEntry=history.state){
       }catch(e){warning=e.message}
     }
     if(restoreWorkspace&&workspace?.file){
-      try{
-        const opened=await readWorkspaceProject(workspace.file,data.library)
+      const target=workspaceFileTarget(workspace,ctx.files.folderId,{allowCurrentFolder:!!requestedFile||!!choice})
+      if(!target)warning='Could not reopen '+workspace.file+'. Its original Projects folder is no longer selected. Choose that folder and open the project from the project menu.'
+      else try{
+        const opened=await readWorkspaceProject(target.file,data.library,target.folderId)
         state=opened.state;origin=opened.origin;origin.updated??=workspace.updated
       }catch(e){warning='Could not reopen '+workspace.file+'. '+e.message}
     }
@@ -1050,8 +1056,12 @@ export async function start(choice,previousEntry=history.state){
     if(footStudy)linkedPreset.study='footsie'
     if(portraitStudy)linkedPreset.study='face-fidelity'
     const entry=linked?{presetPreview:linkedPreset}:restoreWorkspace&&workspace&&!choice?{workspace}:null
-    const nextEntry=recovered||copy?{...entry,assistantRecovery:recover}:entry
-    history.replaceState(warning?previousEntry:nextEntry,'',location.pathname+(params.size?'?'+params:'')+location.hash)
+    const failedTabRestore=!!(warning&&!choice&&!requestedFile&&restoreWorkspace&&workspace?.file)
+    const recoveryKey=recovered||copy?recover:failedTabRestore?history.state?.assistantRecovery:undefined
+    const nextEntry=recoveryKey?{...entry,assistantRecovery:recoveryKey}:entry
+    history.replaceState(warning&&!failedTabRestore?previousEntry:nextEntry,'',location.pathname+(params.size?'?'+params:'')+location.hash)
+    if(nextEntry?.workspace)rememberTabWorkspace(nextEntry.workspace)
+    else if(!failedTabRestore&&!warning)rememberTabWorkspace(null)
     const converting=ctx.origin.migration
     if(!recovered&&!warning&&converting)await ctx.files.finishMigration()
     if(!warning&&converting&&!converting.file)notice='Save As to keep the converted copy. The original is unchanged.'
@@ -1060,7 +1070,7 @@ export async function start(choice,previousEntry=history.state){
     if(copy)ctx.files.recovery.keepCopy(recover,{...copy,name:copy.name+' recovered'})
     if(!warning&&(choice||requestedFile||converting))ctx.files.remember()
     ctx.events()
-    if(warning&&(choice||requestedFile||workspace?.draft)&&!custom)ctx.files.show(true)
+    if(warning&&(choice||requestedFile||workspace?.draft||workspace?.file)&&!custom)ctx.files.show(true)
     if(warning)ctx.notify(warning,true)
     else if(notice)ctx.notify(notice,!recovered)
     else if(presetWarning)ctx.notify(presetWarning,true)

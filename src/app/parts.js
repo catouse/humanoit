@@ -2,6 +2,7 @@ import {groomMismatch,bindGroom} from '../portrait/fiber-recipe.js'
 import {hasClothing} from '../clothing/visibility.js'
 import {toeOutline} from './toe-outline.js'
 import {footTestsPanel} from './foot-tests.js'
+import {nailControlAvailable,nailSupport} from '../extremities/nails.js'
 import {footContactSupport} from '../extremities/foot-contact.js'
 import {responseDefaults} from '../extremities/foot-response.js'
 import {liftButtons,footStudies,restPanel} from './foot-identity.js'
@@ -239,8 +240,11 @@ export function partsPanel(ctx){
   const surface=area==='Feet'&&!pose&&ctx.s.engine==='epic'
   const contact=area==='Feet'&&footContactSupport(ctx.runtime.root,ctx.s.engine)
   const hands=area==='Hands'&&!pose&&ctx.s.engine==='epic'
-  const nail=hands?'Fingernail':'Toenail',plate=hands?'fingerPlate':'toePlate'
-  const subset=digitControls.filter(x=>x.area===area&&(x.kind===kind||surface&&x.kind==='response'||
+  const fingers=area==='Hands'
+  const nail=fingers?'Fingernail':'Toenail',plate=fingers?'fingerPlate':'toePlate'
+  const support=!pose&&nailSupport(ctx.runtime.root,fingers?'fingers':'toes',ctx.side)
+  const subset=digitControls.filter(x=>x.area===area&&
+    nailControlAvailable(ctx.runtime.root,ctx.side,x)&&(x.kind===kind||surface&&x.kind==='response'||
     !pose&&contact.status==='available'&&x.group==='Plantar response'))
   const read=id=>ctx.s.digits[ctx.side==='right'?'right':'left']?.[id]??ctx.s.digits[id]??responseDefaults[id]??0
   const put=(s,id,v)=>{
@@ -306,6 +310,7 @@ export function partsPanel(ctx){
     })))
   }
   panel.append(top)
+  if(support&&support.status!=='available')panel.append(info(support.reason))
   if(hands)panel.append(handDetailPanel(ctx))
   if(surface)panel.append(toeOutline(ctx),restPanel(ctx))
   else if(area==='Feet')panel.append(restPanel(ctx))
@@ -364,20 +369,20 @@ export function partsPanel(ctx){
     if(group==='Individual springs')list.unshift(info('Each toe scales the resting curvature in Toe springs.'))
     if(group==='Toe gaps')list.unshift(info('Master and pair adjustments multiply from the resting gaps, limited to 0.25–2×. Contact can change the result.'))
     if(group==='Nails'){
-      const scope=creatorOn(ctx.s.look)?hands?'both hands':'both feet':'all fingernails and toenails'
-      list.splice(1,0,...polishControls(ctx,nail),info('Polish applies to '+scope+'. '+(hands?
+      const scope=creatorOn(ctx.s.look)?fingers?'both hands':'both feet':'all fingernails and toenails'
+      list.splice(1,0,...polishControls(ctx,nail),info('Polish applies to '+scope+'. '+(fingers?
         'Adjust the free edge, tilt and taper in each finger section.':'Adjust raised plates in each toe section. Hosiery hides the plates.')))
-      const natural=hands?naturalHandNails:surface?naturalFootNails:null
+      const natural=fingers?naturalHandNails:naturalFootNails
       if(natural){
         // Per-digit nail controls live in the other sections, so the chip
         // covers every nail control rather than only this group.
-        const nails=subset.filter(c=>c[hands?'fingerPlate':'plate'])
+        const nails=subset.filter(c=>c[fingers?'fingerPlate':'plate'])
         const chip=button(natural.name,()=>preset(natural.values,nails),'','chip',natural.description)
         chip.dataset.id=natural.id
         ctx.watch(()=>pressed(chip,nails.every(c=>saved(ctx.s,c.id).every(v=>v===(natural.values[c.id]??0)))))
         list.unshift(div('chip-grid',chip))
       }
-      if(!hands&&ctx.s.look.clothing!==false&&ctx.s.look.stockings>0)
+      if(!fingers&&ctx.s.look.clothing!==false&&ctx.s.look.stockings>0)
         list.push(button('Remove hosiery',()=>ctx.edit(s=>{s.look.stockings=0},'commit',{panel:true}),'Eye','secondary fill'))
     }
     panel.append(section(ctx,group,list,['Gesture','Action','Palm','Sole','Thumb','Big toe','Nails'].includes(group),reset))

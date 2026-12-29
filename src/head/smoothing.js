@@ -3,7 +3,7 @@ import {Matrix3,Vector3} from 'three'
 import {clamp,smooth} from '../math/mesh.js'
 import {HEAD,JOINTS} from './archive.js'
 import {pinnedVertices} from './sculpt.js'
-import {frameVertices} from './projection.js'
+import {frameVertices} from '../epic/head-landmarks.js'
 
 export const smoothRegions=['cheeks','chin','forehead']
 const origin=3*JOINTS

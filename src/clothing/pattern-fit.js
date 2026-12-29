@@ -9,8 +9,9 @@ const mix=(a,b,t)=>a+(b-a)*t
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t)}
 const size=frame=>clamp((frame?.stature||170)/170,.65,1.45)
 export function waistHeight(frame,positions=frame?.positions){
-  const samples=frame?.samples?.[4]
-  if(!samples?.length||!positions)return (frame?.stature||170)*.00615
+  if(!frame)return 170*.00615
+  const samples=frame.tapes?.waist?.samples
+  if(!samples?.length)throw Error('This garment needs a waist tape.')
   return samples.reduce((v,[i,k,l,a,b,c])=>v+a*positions[3*i+1]+b*positions[3*k+1]+c*positions[3*l+1],0)/samples.length
 }
 
@@ -101,7 +102,9 @@ export function arrangement(pattern,{body,frame,item,layer=0}={}){
   const skirt=pattern.kind==='skirt',custom=pattern.kind==='custom'
   // Scale the underlying cut with the avatar's waist and stature. Ease is
   // retained in rest lengths so the solver can redistribute fullness.
-  const sx=autoSize?clamp(frame?.values?.[4]>35?frame.values[4]/70:scale,.58,1.6):1
+  const cm=frame?.tapes?.waist?.cm
+  if(frame&&autoSize&&!(cm>0))throw Error('This garment needs a waist measurement.')
+  const sx=autoSize?clamp(cm>35?cm/70:scale,.58,1.6):1
   const sy=(autoSize?(skirt?scale:(high-waist)/.363):1)*length
   const top=skirt?waist:high
   const neck=body?.jointNames?.indexOf('neck_01')

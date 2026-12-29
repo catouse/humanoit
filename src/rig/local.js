@@ -2,7 +2,7 @@ import {performanceSettings} from '../head/performance.js'
 import {writeDNA} from '../epic/package-writer.js'
 import {loadRoutine} from '../motion/routines.js'
 import {getAsset,saveAsset,normalizeProject} from '../app/storage.js'
-import {checkRig,neutralState,detachRig,modes,rigSignature} from './schema.js'
+import {checkRig,neutralState,detachRig,modes,rigSignature,rigSupport,animationOptions} from './schema.js'
 import {fittedShapes,loadRigShapes,transientShapes,mappedPoses} from './morphs.js'
 import {buildPoseGrid} from './pose-review.js'
 import {sampleMixShapes} from './pose-mix-fit.js'
@@ -22,7 +22,9 @@ async function attach(s,key,bytes,name){
   s.attachments[key]=await saveAsset(bytes,name,{bytes:bytes.byteLength})
 }
 export async function buildRig(ctx,mode){
-  if(!modes.includes(mode)||ctx.s.engine!=='epic')throw Error('Choose a supported character rig.')
+  if(!modes.includes(mode))throw Error('Choose a supported character rig.')
+  const support=rigSupport(ctx.runtime.root,ctx.model,mode)
+  if(support.status!=='available')throw Error(support.reason)
   const step=progress(ctx)
   ctx.motion.stop()
   const s=detachRig(ctx.snapshot())
@@ -57,19 +59,20 @@ export async function removeRig(ctx){
   await ctx.replace(doc,{fit:false,keep:true,id:ctx.saveId})
   ctx.notify('Rig removed. Shape editing is available again.')
 }
-function exportedMix(s){
-  const options=s.rig?.options
-  return s.look?.faceFidelity===true&&options?.mixExport&&Object.values(options.poseMix??{}).some(Boolean)
-    ?options.poseMix:null
-}
 // Fit the face directly for a game export without creating DNA files,
 // locking the editor or replacing the user's existing animation rig.
 export async function exportGame(ctx,name,onGarments,options){
-  if(ctx.s.engine!=='epic')throw Error('Choose an editable character for game export.')
+  const support=rigSupport(ctx.runtime.root,ctx.model,'game')
+  if(support.status!=='available')throw Error(support.reason)
   const project=ctx.snapshot(),state=neutralState(project),step=progress(ctx)
-  const mix=exportedMix(project)
+  const mix=!options?.vrm&&animationOptions(project).poseMix
   try{
     await step('Preparing the game skeleton…')
+    if(options?.vrm){
+      const {vrmAngles}=await import('./vrm.js')
+      state.pose='t'
+      state.angles=vrmAngles(ctx.runtime.root,ctx.fitIdentity(false,state))
+    }
     const m=ctx.fitIdentity(false,state)
     const shapes=await transientShapes(ctx.runtime.root.head,performanceSettings(state),
       (i,n)=>step('Fitting expressions · '+i+' / '+n))
@@ -90,14 +93,16 @@ export async function exportGame(ctx,name,onGarments,options){
 }
 export async function exportAnimation(ctx,name,onGarments,onNeutral,{textures}={}){
   const s=ctx.snapshot()
-  if(!s.rig)throw Error('Build a rig in Pose → Rigging first.')
+  const options=animationOptions(s)
+  const support=rigSupport(ctx.runtime.root,ctx.model,'animation',options)
+  if(support.status!=='available')throw Error(support.reason)
+  if(!s.rig&&!ctx.runtime.root.assemble)throw Error('Build a rig in Pose → Rigging first.')
   await checkRig(s,getAsset)
   const state=neutralState(s),step=progress(ctx)
   await step('Reading the fitted rig…')
   const saved=await loadRigShapes(ctx.runtime.root.head,s,getAsset,
     (i,n)=>step('Refitting expressions for the current look · '+i+' / '+n))
-  const poseMix=exportedMix(s)
-  const selection=s.look.faceFidelity===true&&s.rig.options?.poseSamples
+  const {poseMix,poseSamples:selection,multi}=options
   let samples
   if(saved&&selection){
     await step('Sampling selected expressions…')
@@ -105,14 +110,14 @@ export async function exportAnimation(ctx,name,onGarments,onNeutral,{textures}={
     const entries=selection.map(name=>available.find(entry=>entry.name===name))
     samples=buildPoseGrid(head,performanceSettings(state),entries,saved)
   }
-  const source=s.rig.options?.clip
+  const source=s.rig?.options?.clip
   const motion=source?.id?{clip:await loadClip(source.id),start:source.start,end:source.end}:null
   try{
     const m=ctx.fitIdentity(false,state)
     ctx.stage.update(m,{...s.look,shade:'studio'},false)
     await onNeutral?.()
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments,textures}))
+      {state,shapes:samples?.shapes??saved,poseGrid:samples?.grid,poseMix,motion,multi,reel:s.rig?.options?.reel,progress:step},{onGarments,textures}))
   }finally{ctx.draw();ctx.repaint()}
 }
 

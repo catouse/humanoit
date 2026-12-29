@@ -112,11 +112,11 @@ const limits={shoulderY:40,arm:12,upper:9,lower:9,chest:10,waist:9,hip:8,
   kneeZ:16,ankleZ:16,thigh:8,calf:7,legDepth:9,shinDepth:8}
 // Proportions apply after the Creator measurements. A pinned measurement
 // keeps its number while they move the visible contour, so hold those too.
-const holds={1:['chest','ribDepth'],3:['chest','ribDepth'],14:['chest'],
-  4:['waist','waistDepth'],7:['hip','seatDepth'],8:['hip','seatDepth'],
-  20:['shoulderY'],24:['shoulderY'],15:['arm'],16:['arm'],
-  17:['upper'],18:['upper','lower'],19:['lower'],25:['lower'],
-  11:['thigh','legDepth'],12:['thigh','calf','legDepth','shinDepth'],13:['calf','shinDepth']}
+const holds={chest:['chest','ribDepth'],depth:['chest','ribDepth'],frontInterscye:['chest'],
+  waist:['waist','waistDepth'],hips:['hip','seatDepth'],seat:['hip','seatDepth'],
+  torsoLength:['shoulderY'],neckLength:['shoulderY'],upperArmLength:['arm'],lowerArmLength:['arm'],armLength:['arm'],
+  upperArms:['upper'],elbows:['upper','lower'],wrists:['lower'],forearms:['lower'],
+  thighs:['thigh','legDepth'],knees:['thigh','calf','legDepth','shinDepth'],calves:['calf','shinDepth']}
 function controls(state,held){
   const params=[]
   for(const {id,unit,min,max} of primaryProportions){
@@ -176,7 +176,8 @@ export async function refineT(ctx,fit,seed,ref,progress,pins=[]){
   if(!initial.every(Number.isFinite))return fit
   const improves=after=>after.every((v,i)=>v<=initial[i]+1.5)&&mean(after)<mean(initial)-.35
   const start=fit.state!==seed&&improves(rates(fit.state))?fit:{state:seed,results:[]}
-  const held=new Set(pins.flatMap(id=>holds[id.slice(5)]??[])),ids=new Set()
+  const pinned=ctx.body.controls.filter(c=>pins.includes('body.'+c.id))
+  const held=new Set(pinned.flatMap(c=>holds[c.measure]??[])),ids=new Set()
   const rest=ctx.fitIdentity(false,start.state).restPositions.slice()
   let best
   for(let pass=0;pass<passes;pass++){

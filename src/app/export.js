@@ -44,8 +44,9 @@ export function placeAssemblyProject(files,project){
   else Object.assign(files,project)
 }
 
-export async function exportAsset(ctx,kind,save=download,{names=preference('boneNames'),textures=true,hair,cards}={}){
-  if(!isCharacterFile(kind)&&!['glb','obj','assembly','animation','game','csv','maps','faceMaps','faceCurves'].includes(kind))
+export async function exportAsset(ctx,kind,save=download,{names=preference('boneNames'),textures=true,hair,cards,version='1.0',author}={}){
+  const vrm=kind==='vrm'?{version,author}:undefined
+  if(!isCharacterFile(kind)&&!['glb','obj','assembly','animation','game','vrm','csv','maps','faceMaps','faceCurves'].includes(kind))
     throw Error('Unsupported export format.')
   const notice=characterNotice(ctx.runtime?.root,ctx.s,kind)
   if(notice&&!await confirmExport(notice))return false
@@ -54,7 +55,8 @@ export async function exportAsset(ctx,kind,save=download,{names=preference('bone
   // Pass the decision through to the downloader. A .zip or .glb suffix
   // alone cannot identify which character resources the exporter used.
   const deliver=(bytes,name,type)=>save(bytes,name,type,{covered:!!notice,kind:notice})
-  const run=()=>ctx.eyes ? ctx.eyes.still(()=>exportStill(ctx,kind,deliver,names,textures,hair,cards)) : exportStill(ctx,kind,deliver,names,textures,hair,cards)
+  const write=()=>exportStill(ctx,kind,deliver,names,textures,hair,cards,vrm)
+  const run=()=>ctx.eyes?ctx.eyes.still(write):write()
   const inspecting=ctx.model?.head?.inspectTeeth||ctx.drawnDentalPose
   const restoreGroom=ctx.groomInspection?.suspend()
   try{
@@ -65,14 +67,15 @@ export async function exportAsset(ctx,kind,save=download,{names=preference('bone
     if(inspecting){ctx.suspendDental=false;ctx.draw();ctx.repaint()}
   }
 }
-async function exportStill(ctx,kind,download,names,textures,hair,cards){
+async function exportStill(ctx,kind,download,names,textures,hair,cards,vrm){
   const options=exportOptions(ctx)
   const {s,name,clothing,posedOptions,animationReport,reports}=options
-  if(kind==='animation'||kind==='game'){
+  if(kind==='animation'||kind==='game'||vrm){
     const {exportAnimation,exportGame}=await import('../rig/local.js')
-    const bytes=kind==='game'?await exportGame(ctx,name,animationReport,{profile:boneNames[names].profile,textures,hair,cards}):
+    const bytes=kind==='game'||vrm?await exportGame(ctx,name,animationReport,{profile:vrm?'godot':boneNames[names].profile,textures,hair,cards,vrm}):
       await exportAnimation(ctx,name,animationReport,undefined,{textures})
     if(clothing)ctx.notify(wardrobeNote(reports.animation)+(reports.animation.included.length?' Live cloth and skin response stay in Humanoit.':''))
+    if(vrm)return download(bytes,name+'-'+vrm.version+'.vrm','model/gltf-binary')
     return download(bytes,name+'-'+kind+'.glb','model/gltf-binary')
   }
   if(isCharacterFile(kind)){

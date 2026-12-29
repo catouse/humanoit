@@ -192,3 +192,9 @@ To repeat the browser test with a trusted extracted native package, set `HUMANOI
 ### Public release work
 
 The optional native Mac builds use ad hoc signatures. Complete [Developer ID signing and notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) and test on clean Macs before distributing those launchers. The Windows package is a portable developer build. Verify setup, CPU and CUDA execution on Windows and prepare a signed launcher before a general release. Repeat the approval and download tests on the actual HTTPS origin. Complete the [asset and license review](../LICENSES.md) before publishing.
+
+## Community extension recipes
+
+The independent [Humanoit Plugin Suite](https://github.com/grtninja/Humanoit-Plugin-Suite) catalog organizes optional external tools by workflow: garment patterns and cloth, fit validation, hair, materials, rigging, motion, and local asset management. Its manifest distinguishes documented upstream dependencies from prospective adapters and research-only references.
+
+This is a community resource, not an official plugin loader or a claim of compatibility for every entry. Verify licenses and versions before using external tools; the catalog does not distribute private character assets or model weights. Existing Humanoit and Companion setup remains unchanged.

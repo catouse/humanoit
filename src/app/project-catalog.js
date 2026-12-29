@@ -1,4 +1,5 @@
 import {web} from '../platform/host.js'
+import {directoryPicker} from '../platform/directory-picker.js'
 import {validHairstyle,hairstyleBytes} from '../platform/hairstyles.js'
 import {communityCharacters} from './community.js'
 import {presetPreview} from '../epic/package-reader.js'
@@ -102,19 +103,19 @@ export async function catalog(source='recent'){
 export async function chooseFolder(){
   const files=[]
   if(window.showDirectoryPicker){
-    const dir=await window.showDirectoryPicker({id:'humanoit-import',mode:'read'})
+    const dir=await directoryPicker('humanoit-import-read',()=>window.showDirectoryPicker({id:'humanoit-import',mode:'read'}))
     for await(const handle of dir.values()){
       if(handle.kind==='file'&&/\.(humanoit|ultrahuman|forma)$/i.test(handle.name))
         files.push({path:dir.name+'/'+handle.name,external:await handle.getFile()})
     }
   }else{
-    const picked=await new Promise(resolve=>{
+    const picked=await directoryPicker('humanoit-import-read',()=>new Promise(resolve=>{
       const input=document.createElement('input')
       input.type='file';input.webkitdirectory=true
       input.onchange=()=>resolve([...input.files])
       input.oncancel=()=>resolve(null)
       input.click()
-    })
+    }))
     if(!picked)return null
     for(const external of picked){
       if(/\.(humanoit|ultrahuman|forma)$/i.test(external.name))files.push({external,path:external.webkitRelativePath})

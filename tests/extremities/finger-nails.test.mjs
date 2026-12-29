@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {beds} from '../../src/extremities/nails.js'
+import {beds,nailBeds} from '../../src/epic/digits.js'
 import {digitControls,fingers,controlsFor} from '../../src/extremities/controls.js'
 import {fingerBeds} from '../../src/extremities/finger-nail-fit.js'
 import {fingerPlate} from '../../src/extremities/finger-nail-plate.js'
@@ -37,7 +37,7 @@ function fixture(ids=fingers){
   anchor.push(.11,.01,.02)
   nailMask.push(.6)
   const rest=Float32Array.from(anchor)
-  const body={engine:'epic',jointNames,jointBase,jointRotation,offsets,jointIds,anchor:rest,nailMask,triangles}
+  const body={nailBeds,engine:'epic',jointNames,jointBase,jointRotation,offsets,jointIds,anchor:rest,nailMask,triangles}
   const mesh=new T.Mesh()
   const features=new T.Float32BufferAttribute(new Float32Array(4*nailMask.length),4)
   nailMask.forEach((v,i)=>features.setW(i,v))
@@ -53,6 +53,26 @@ const enabled={fingerPlates:100,fingerPlateEdge:5,fingerPlateTaper:40}
 const color=p=>p.geometry.attributes.color.array
 const xyz=p=>p.geometry.attributes.position.array
 const differs=(a,b)=>a.some((x,i)=>x!==b[i])
+
+test('painted bed registration only moves the plate while contour fitting is on',t=>{
+  const {body,mesh,sync}=fixture(['index'])
+  t.after(()=>disposeFingerNails(mesh))
+  // Offset the painted edge on both sides while keeping the fitted pad fixed.
+  for(let i=0;i<body.nailMask.length-1;i++){
+    const x=i%13,y=Math.floor(i/13)%13
+    body.nailMask[i]=x>=4&&x<=11&&y>=2&&y<=11?.75:0
+  }
+  const maps=fingerBeds(body),before=sync(enabled).map(p=>xyz(p).slice())
+  const masks=maps.map(m=>m.maskValues)
+  for(const map of maps)map.maskValues=undefined
+  disposeFingerNails(mesh)
+  const legacy=sync(enabled)
+  legacy.forEach((p,i)=>assert.deepEqual(xyz(p),before[i]))
+  maps.forEach((m,i)=>m.maskValues=masks[i])
+  const fitted=sync({...enabled,fingerPlateContourFit:100})
+  fitted.forEach((p,i)=>assert.ok(differs(xyz(p),before[i])))
+  sync({...enabled,fingerPlateContourFit:0}).forEach((p,i)=>assert.deepEqual(xyz(p),before[i]))
+})
 
 test('the overlap check skips the supporting finger but detects other digits and the palm',t=>{
   const {mesh,sync}=fixture(['index'])
@@ -119,7 +139,7 @@ test('fingernails stay opt-in, respect an explicit zero and restore only their o
   assert.equal(features.array.at(-1),before.at(-1))
   assert.equal(sync(enabled,{shade:'wire'}),undefined)
   assert.deepEqual(features.array,before)
-  body.engine='other'
+  delete body.nailBeds
   assert.equal(sync(enabled),undefined)
   assert.equal(mesh.children.length,0)
 })

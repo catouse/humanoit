@@ -8,7 +8,7 @@ import { gunzipSync } from 'fflate'
 import { createIdentity } from '../dna/identity.js'
 import { blendFields } from '../epic/regions.js'
 import { deform } from '../epic/shape.js'
-import { tapeSamples, readMeasures } from '../epic/tapes.js'
+import { tapeSamples, readMeasures, namedTapes } from '../epic/tapes.js'
 import { normals, extent } from '../math/mesh.js'
 import { createPoser } from '../posing/index.js'
 import { stanceSolver } from '../epic/stance.js'
@@ -556,6 +556,7 @@ function blendFile(body, desc, data, composition) {
       head,
       values,
       samples,
+      tapes: namedTapes(rest),
       stature,
       raw,
       globals,

@@ -106,6 +106,12 @@ The tab generates a five-minute random code in memory. Copying starts connection
 
 [Shared schemas](../src/automation/protocol.js) define the allowed commands. The [editor dispatcher](../src/automation/editor.js) enforces the session scope, refuses control during dialogs or an active edit, and uses the same panel and undo operations as the UI. The bridge permits one request at a time and drops the connection on an uncertain timeout. It never retries an edit. `HUMANOIT_MCP_DEBUG=1` prints tool names only to stderr. The local client and its process still need to be trusted with the user's OS privileges.
 
+Before designing hair, call `humanoit_inspect`. Even a proposal needs `access: "control"` and `files: true`. The artist can enable **Allow editor control** and **Allow project files** in AI assistant settings. Inspect again after a permission or folder change. Viewport captures require separate approval.
+
+If an embedded browser has no folder picker, [serve a dedicated Projects folder from Companion](companion.md#serve-a-projects-folder). Look for `projects.source` set to `companion` and `projects.writable` set to `true` before saving. A writable folder alone does not grant MCP file access.
+
+For Anime, **Export → Viewport image** captures the illustrated preview. GLB uses the native head. To check its shape before exporting, turn off **Anime face rig** in the viewport settings.
+
 | Tool | Scope |
 | --- | --- |
 | humanoit_pair | Bind one enabled tab |
@@ -169,6 +175,8 @@ After leaving References and pausing playback and turntable, capture with `{"ang
 `humanoit_measure_extremity` needs control. Supply `area` as `hands` or `feet` and `side` as `left` or `right`. The Measure panel's neutral dimensions are in millimetres. Each digit includes its chain lengths, mid-distal width and depth. Long fingers also report PIP and shaft widths and their unitless ratio. Null indicates an unavailable or inapplicable section. For detail controls search `hand.left.` or `foot.right.` with `humanoit_list_controls`. A surface edit enables detail on that side and keeps the current shading.
 
 For editable bodies search `proportion.` and `contour.`. New fits separate the hands from the hips. An older fit keeps its original behavior until the user chooses **Body → Params → Proportions → Separate hands and hips**. For face placement use `neckFit.length` (mm) and `neckFit.width` (%). The `smoothing.` controls affect regional smoothing independently of local strokes and paint.
+
+To edit one arm use a side ID such as `proportion.left.arm` (percent), `proportion.right.upper` (percent) or `contour.left.forearmLength` (millimetres). The shared ID `proportion.arm` reads the average and sets both arms. For a guarded edit when the arms differ, send each side with its own `expected` value. Keep shared and side IDs for the same slider in separate requests.
 
 The `digits.left.fingerPlates` and `digits.left.toePlates` switches and their right-side equivalents take 0 or 100. An edit to a disabled plate is rejected unless the same batch enables it. Turning a plate off retains the settings.
 

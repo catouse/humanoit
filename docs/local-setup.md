@@ -14,7 +14,7 @@ npm run dev
 
 `npm run setup:local` does these steps:
 
-1. It asks for the directory. The default is the value in `.env.local`, or `~/Humanoit`.
+1. It asks for the directory. The default is the value in `.env.local`, or `~/Humanoit`. If that folder is the checkout, the default is `~/HumanoitAssets`.
 2. It shows a link to the [publisher terms](https://www.unrealengine.com/eula/unrealengine) and asks you to agree. The files include MetaHuman data from Epic Games. It downloads nothing until you agree.
 3. It downloads the manifest from `https://humanoit.dev/character/manifest.json`.
 4. It downloads each file that the manifest lists and checks its SHA-256 hash and size. A file that fails the check is not saved.
@@ -55,5 +55,6 @@ The editor rejects `CharacterRuntime` and `Materials` if they hold extra files. 
 | `Unexpected model inventory` | `CharacterRuntime` has a missing or extra file. | Run `npm run setup:local` again. Remove each extra file that the command reports. |
 | `Unexpected material inventory` | `Materials` has a missing or extra file. | Do the same action. |
 | `ENOENT ... realpath` | `HUMANOIT_PREVIEW_HOME` points to a folder that does not exist. | Run `npm run setup:local`. |
+| `Unexpected model directory` | The saved directory, or `PrivateAssets/CharacterRuntime` in it, is a link or differs in upper and lower case from the folder on the disk. | Run `npm run setup:local` again. If you set `HUMANOIT_HOME`, correct it, because it overrides the saved directory. Replace a link inside the directory with a folder. |
 | `Model digest mismatch` or `Material mismatch` | A file changed after the download. | Run `npm run setup:local` again. It replaces the changed file. |
 | `Choose a directory outside the checkout` | The directory is inside the repository. | Choose another directory. |

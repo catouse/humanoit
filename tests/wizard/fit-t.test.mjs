@@ -6,7 +6,7 @@ import {bodyDifference} from '../../src/wizard/body-outline.js'
 // Synthetic cross sections. Move a ribcage forward with its depth constant
 // and translate both arms without changing their span.
 function fixture(){
-  const body={jointNames:[],triangles:[],vertexCount:0}
+  const body={jointNames:[],triangles:[],vertexCount:0,controls:[{id:'reach',measure:'upperArmLength'}]}
   const model=(_,state)=>{
     const p=[],t=[],{shoulderY=0,ribZ=0,arm=0}=state.detail.proportions
     function panel(a,b,y,z,v,w){
@@ -57,7 +57,7 @@ test('large differences converge over passes while a pinned measurement holds it
   assert.equal(far.results.length,1)
   assert.ok(far.results[0].before[0]>far.results[0].after[0])
   assert.deepEqual(far.results[0].gaps,[])
-  const held=await refineT(ctx,{state:s,results:[]},s,ref,()=>{},['body.15'])
+  const held=await refineT(ctx,{state:s,results:[]},s,ref,()=>{},['body.reach'])
   assert.equal(held.state.detail.proportions.arm,undefined)
   assert.ok(held.state.detail.proportions.shoulderY<-40)
 })

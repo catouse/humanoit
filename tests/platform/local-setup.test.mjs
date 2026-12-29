@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdtemp,readFile,readdir,realpath,rm,writeFile} from 'node:fs/promises'
+import {mkdir,mkdtemp,readFile,readdir,realpath,rm,stat,symlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {basename,dirname,join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {confirmTerms,insideCheckout,install,parseArgs,plan,setEnvValue} from '../../scripts/local-setup.mjs'
+import {confirmTerms,defaultHome,insideCheckout,install,parseArgs,plan,realHome,setEnvValue} from '../../scripts/local-setup.mjs'
 import {loadIsolated} from '../../scripts/character-runtime/isolated.mjs'
 import {mountMaterials} from '../../scripts/character-runtime/material-routes.mjs'
 import {maskNames} from '../../src/portrait/mask-source.js'
@@ -138,8 +138,47 @@ test('plan ignores a name field in a manifest entry',()=>{
 })
 
 test('insideCheckout rejects the checkout and its folders but not a sibling',()=>{
-  assert.equal(insideCheckout('/work/app','/work/app'),true)
-  assert.equal(insideCheckout('/work/app/data','/work/app'),true)
-  assert.equal(insideCheckout('/work/app-data','/work/app'),false)
-  assert.equal(insideCheckout('/other','/work/app'),false)
+  const work=join(tmpdir(),'work')
+  const checkout=join(work,'app')
+  assert.equal(insideCheckout(checkout,checkout),true)
+  assert.equal(insideCheckout(join(checkout,'data'),checkout),true)
+  assert.equal(insideCheckout(join(work,'app-data'),checkout),false)
+  assert.equal(insideCheckout(join(tmpdir(),'other'),checkout),false)
+})
+
+const swapCase=path=>join(dirname(path),basename(path).replace(/[a-z]/gi,c=>c===c.toLowerCase()?c.toUpperCase():c.toLowerCase()))
+const ignoresCase=async path=>(await stat(swapCase(path)).catch(()=>null))?.isDirectory()===true
+
+test('the saved directory is the real path of an existing folder',async t=>{
+  const base=await mkdtemp(join(await realpath(tmpdir()),'humanoit-setup-'))
+  t.after(()=>rm(base,{recursive:true,force:true}))
+  const folder=join(base,'assets'),link=join(base,'link')
+  await mkdir(folder)
+  await symlink(folder,link,'junction')
+  assert.equal(await realHome(link),folder)
+  assert.equal(await realHome(join(base,'new')),join(base,'new'))
+  if(await ignoresCase(folder))assert.equal(await realHome(swapCase(folder)),folder)
+})
+
+test('the default directory is never the checkout',async t=>{
+  const base=await mkdtemp(join(await realpath(tmpdir()),'humanoit-setup-'))
+  t.after(()=>rm(base,{recursive:true,force:true}))
+  const checkout=join(base,'humanoit'),alias=join(base,'Humanoit'),other=join(base,'HumanoitAssets')
+  await mkdir(checkout)
+  assert.equal(await defaultHome([undefined,checkout,other],checkout),other)
+  assert.equal(await defaultHome([other,alias],checkout),other)
+  assert.equal(await defaultHome([undefined,alias,other],checkout),await ignoresCase(checkout)?other:alias)
+})
+
+test('setup refuses the checkout under another name',async t=>{
+  const checkout=await realpath(fileURLToPath(new URL('../../',import.meta.url)))
+  const base=await mkdtemp(join(await realpath(tmpdir()),'humanoit-setup-'))
+  t.after(()=>rm(base,{recursive:true,force:true}))
+  const link=join(base,'link')
+  await symlink(checkout,link,'junction')
+  for(const home of [link,...await ignoresCase(checkout)?[swapCase(checkout)]:[]]){
+    const run=spawnSync(process.execPath,[join(checkout,'scripts/local-setup.mjs'),'--yes','--home',home,'--source','http://127.0.0.1:9/character'],{encoding:'utf8',input:''})
+    assert.equal(run.status,1)
+    assert.match(run.stderr,/outside the checkout/)
+  }
 })

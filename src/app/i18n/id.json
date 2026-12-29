@@ -6017,5 +6017,17 @@
   "Community character": "Karakter komunitas",
   "Preset file to propose for the Humanoit library": "File preset untuk diusulkan ke pustaka Humanoit",
   "No community presets yet.": "Belum ada preset komunitas.",
-  "Add yours": "Tambahkan milik Anda"
+  "Add yours": "Tambahkan milik Anda",
+  "Arm side": "Sisi lengan",
+  "Only arm controls follow the side selection.": "Pilihan sisi hanya berlaku untuk kontrol lengan.",
+  "Positive values extend the chosen edge.": "Nilai positif memperluas tepi yang dipilih.",
+  "VRM avatar": "Avatar VRM",
+  "T-pose · 52 bones · Facial expressions": "Pose T · 52 tulang · Ekspresi wajah",
+  "VRM version": "Versi VRM",
+  "Download VRM": "Unduh VRM",
+  "Your author name is included in the file. Only the author may use this avatar, for noncommercial purposes. Source asset terms still apply.": "Nama pembuat disertakan dalam berkas. Hanya pembuat yang boleh menggunakan avatar ini untuk tujuan nonkomersial. Ketentuan aset sumber tetap berlaku.",
+  "Enter a VRM author.": "Masukkan nama pembuat VRM.",
+  "Unsupported VRM version.": "Versi VRM tidak didukung.",
+  "This VRM avatar includes rig data from Epic’s template, even with a reduced skeleton.": "Avatar VRM ini menyertakan data rig dari templat Epic, bahkan dengan kerangka yang disederhanakan.",
+  "This VRM avatar retains joint conventions from Epic’s template, even with a reduced skeleton.": "Avatar VRM ini mempertahankan konvensi sendi dari templat Epic, bahkan dengan kerangka yang disederhanakan."
 }

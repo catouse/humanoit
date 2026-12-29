@@ -6017,5 +6017,17 @@
   "Community character": "Topluluk karakteri",
   "Preset file to propose for the Humanoit library": "Humanoit kitaplığına önerilecek hazır ayar dosyası",
   "No community presets yet.": "Henüz topluluk hazır ayarı yok.",
-  "Add yours": "Kendininkini ekle"
+  "Add yours": "Kendininkini ekle",
+  "Arm side": "Kol tarafı",
+  "Only arm controls follow the side selection.": "Taraf seçimi yalnızca kol ayarlarını etkiler.",
+  "Positive values extend the chosen edge.": "Pozitif değerler seçilen kenarı dışa doğru uzatır.",
+  "VRM avatar": "VRM avatarı",
+  "T-pose · 52 bones · Facial expressions": "T pozu · 52 kemik · Yüz ifadeleri",
+  "VRM version": "VRM sürümü",
+  "Download VRM": "VRM indir",
+  "Your author name is included in the file. Only the author may use this avatar, for noncommercial purposes. Source asset terms still apply.": "Dosyada eser sahibi olarak adınız yer alır. Bu avatarı yalnızca eser sahibi ticari olmayan amaçlarla kullanabilir. Kaynak varlıkların koşulları geçerliliğini korur.",
+  "Enter a VRM author.": "VRM için eser sahibinin adını girin.",
+  "Unsupported VRM version.": "Desteklenmeyen VRM sürümü.",
+  "This VRM avatar includes rig data from Epic’s template, even with a reduced skeleton.": "Bu VRM avatarı sadeleştirilmiş iskeletle bile Epic şablonundan rig verileri içerir.",
+  "This VRM avatar retains joint conventions from Epic’s template, even with a reduced skeleton.": "Bu VRM avatarı sadeleştirilmiş iskeletle bile Epic şablonunun eklem kurallarını korur."
 }

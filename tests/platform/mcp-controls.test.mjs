@@ -453,3 +453,57 @@ test('adult age preserves the solved fit and follows identity locks and undo',()
   ctx.fixed=true
   assert.throws(()=>write(20),/Unknown slider/)
 })
+
+test('arm sliders keep side overrides, shared edits, undo and rig locks consistent',()=>{
+  const {ctx,call}=editor()
+  const ids=['proportion.arm','proportion.left.arm','proportion.right.arm',
+    'contour.left.forearmLength','contour.right.forearmLength','contour.right.Armdepth8']
+  const read=()=>call('list_controls',{ids}).controls.map(c=>c.value)
+  const set=(...changes)=>call('set_controls',{changes:changes.map(([id,value])=>({id,value}))})
+  set([ids[0],12])
+  assert.deepEqual(read(),[12,12,12,0,0,0])
+  set([ids[1],0],[ids[3],4],[ids[4],-3.5],[ids[5],1.25])
+  assert.equal(ctx.s.detail.proportionVersion,2)
+  assert.deepEqual(read(),[6,0,12,4,-3.5,1.25])
+  for(const batch of [[[ids[1],5],[ids[0],2]],[[ids[0],2],[ids[2],5]],[[ids[1],7],['contour.left.rise',3]]])
+    assert.throws(()=>set(...batch),CommandError)
+  assert.equal(ctx.undo.length,2)
+  set([ids[0],8],['contour.forearmLength',0])
+  assert.deepEqual(read(),[8,8,8,0,0,1.25])
+  assert.deepEqual(ctx.s.detail.proportions,{arm:8})
+  ctx.s=ctx.undo.pop()
+  assert.deepEqual(read(),[6,0,12,4,-3.5,1.25])
+  ctx.s.rig={version:1,mode:'joints'}
+  assert.throws(()=>set([ids[1],4]),/locked/)
+})
+
+test('crossing zero during a shared arm edit keeps a legacy fit on its original mapping',()=>{
+  const {ctx,call}=editor()
+  ctx.s.detail.proportions={arm:5}
+  for(const value of [0,-3])call('set_controls',{changes:[{id:'proportion.arm',value}]})
+  assert.equal(ctx.s.detail.proportionVersion,undefined)
+  assert.deepEqual(ctx.s.detail.proportions,{arm:-3})
+})
+
+test('a shared mean cannot guard an asymmetric edit or bypass the integer step',()=>{
+  const {ctx,call}=editor()
+  const [both,left,right]=['proportion.arm','proportion.left.arm','proportion.right.arm']
+  const read=()=>call('list_controls',{ids:[both,left,right]}).controls.map(c=>c.value)
+  const set=(...changes)=>call('set_controls',{changes})
+  set({id:both,value:0,expected:0})
+  set({id:left,value:10},{id:right,value:-10})
+  assert.deepEqual(read(),[0,10,-10])
+  const before=ctx.undo.length
+  assert.throws(()=>set({id:'body.age',value:70},{id:both,value:3,expected:0}),/left and right IDs/)
+  assert.throws(()=>set({id:left,value:0,expected:10},{id:right,value:0,expected:0}),/Slider changed/)
+  assert.equal(ctx.undo.length,before)
+  assert.deepEqual(read(),[0,10,-10])
+  set({id:left,value:13,expected:10},{id:right,value:0,expected:-10})
+  assert.deepEqual(read(),[6.5,13,0])
+  assert.throws(()=>set({id:both,value:6.5,expected:6.5}),/left and right IDs/)
+  assert.throws(()=>set({id:both,value:6.5}),/whole number/)
+  set({id:both,value:7})
+  assert.deepEqual(read(),[7,7,7])
+  set({id:'contour.right.forearmLength',value:3.5})
+  assert.throws(()=>set({id:'contour.forearmLength',value:0,expected:1.75}),/left and right IDs/)
+})
