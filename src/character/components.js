@@ -5,6 +5,7 @@ export const components=new Map([
   ['Runtime/posing/skin-v1.bin','skinning.f32'],
   ['Tables/posing/solver-data.js','pose.f32']
 ])
+export const browserProfile='/character/fitted/'
 export const componentRoute='/api/humanoit/character-runtime/'
 export const nativeTemplates=import.meta.env?.MODE==='petite'||import.meta.env?.MODE==='web'
 

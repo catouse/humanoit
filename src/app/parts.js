@@ -152,9 +152,9 @@ export function stylePanel(ctx){
     if(epic&&s.look.faceFidelity===true){
       const mismatch=groomMismatch(s.look,ctx.body)
       if(mismatch){
-        const rebind=()=>ctx.edit(s=>bindGroom(s.look,ctx.body),'commit',{panel:true})
+        const rebind=()=>ctx.edit(s=>bindGroom(s.look,ctx.body,{discardStaleSites:true}),'commit',{panel:true})
         panel.append(div('pad stack',
-          info(mismatch+' Brush and photo edits are paused. Rebind to apply them at their saved positions. Check the result and use Undo if they moved.'),
+          info(mismatch+' Rebind to restore brush strokes and spatial photo grids. Check the result and use Undo to restore the original groom.'),
           button('Rebind groom',rebind,'RotateCcw','secondary')))
       }else panel.append(groomBrushPanel(ctx))
       panel.append(...fiberPanel(ctx,hair,editShape),lashPanel(ctx))

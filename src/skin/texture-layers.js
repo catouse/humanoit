@@ -1,5 +1,6 @@
-// Share one array sampler between chest, garment, foot and expression maps.
+// Share one array sampler between chest, garment, foot, chroma and expression maps.
 import {posedSlots} from './posed-settings.js'
+import {faceChromaSlot,packFaceChroma} from './face-chroma.js'
 import * as T from 'three'
 export const chestKeys=['BaseColor','Normal','Cavity']
 export const fabricKeys=['BaseColor','Normal','Mask']
@@ -19,15 +20,31 @@ export function premultiplyLayerRGBA(channel){
   }
   return channel
 }
+function readChroma(image){
+  // Canvas alpha blending would corrupt the signed remainder in A.
+  // Read opaque source codes first and pack before any resampling.
+  const canvas=document.createElement('canvas'),side=image.width
+  canvas.width=canvas.height=side
+  const ctx=canvas.getContext('2d')
+  ctx.drawImage(image,0,0)
+  const {data}=ctx.getImageData(0,0,side,side)
+  canvas.width=canvas.height=1
+  return packFaceChroma(data)
+}
 export function buildLayers(items,maxSize,attachments={}){
   const layers=layerSlots.filter(id=>items[id])
+  const regional=layers.length>0
+  const image=items[faceChromaSlot],chroma=image&&readChroma(image)
+  if(chroma)layers.push(faceChromaSlot)
   const charts=posedSlots.filter(id=>items[id])
   if(!layers.length&&!charts.length)return {}
   const chartSize=Math.max(0,...charts.map(k=>items[k].width))
   // Leave room for the fitted 2K field even when the only uploaded
   // image is a small brush mask. Enabling that field is a live toggle.
-  const regional=layers.length?Math.max(...layers.map(k=>Math.max(items[k].width,items[k].height))):2048
-  const size=Math.min(maxSize,2048,Math.max(chartSize,regional))
+  const regionalSize=regional?Math.max(...layers.map(k=>Math.max(items[k].width,items[k].height))):2048
+  const size=Math.min(maxSize,2048,Math.max(chartSize,regionalSize))
+  if(chroma&&!regional&&!charts.length&&image.width===size)
+    return {map:layerMap(chroma,size,1),indices:{[faceChromaSlot]:0},size,grid:1,regional:false}
   // Small expression charts share slices on projects with large regional
   // maps. A full set of 24 charts should not require 24 additional 2K layers.
   let grid=1
@@ -44,6 +61,10 @@ export function buildLayers(items,maxSize,attachments={}){
     if(i<layers.length){
       const key=layers[i]
       indices[key]=i
+      if(key===faceChromaSlot){
+        copyLayer(pixels,i*size*size*4,size,chroma)
+        continue
+      }
       // Preserve the original black backdrop when no alpha mask was used.
       if(!mask&&charts.length)g.fillRect(0,0,size,size)
       g.drawImage(items[key],0,0,size,size)
@@ -66,7 +87,7 @@ export function buildLayers(items,maxSize,attachments={}){
     pixels.set(g.getImageData(0,0,size,size).data,i*size*size*4)
   }
   canvas.width=canvas.height=1
-  return {map:layerMap(pixels,size,depth),indices,size,grid,regional:!!layers.length,mask:indices[mask],premultiplied}
+  return {map:layerMap(pixels,size,depth),indices,size,grid,regional,mask:indices[mask],premultiplied}
 }
 function layerMap(pixels,size,depth){
   const map=new T.DataArrayTexture(pixels,size,size,depth)
@@ -79,6 +100,17 @@ function layerMap(pixels,size,depth){
 // Extra samplers can exceed the WebGL minimum on a fully mapped figure.
 // Keep the fitted texture in a separate slice of the existing array. Its
 // alpha is height data, so avoid canvas premultiplication when resampling.
+function copyLayer(pixels,offset,size,field){
+  const source=Math.sqrt(field.length/4)
+  if(size===source){pixels.set(field,offset);return}
+  const input=new Uint32Array(field.buffer,field.byteOffset,field.length/4)
+  const output=new Uint32Array(pixels.buffer,offset,size*size)
+  const at=Uint32Array.from({length:size},(_,i)=>Math.floor((i+.5)*source/size))
+  for(let y=0,k=0;y<size;y++){
+    const row=source*at[y]
+    for(let x=0;x<size;x++)output[k++]=input[row+at[x]]
+  }
+}
 function appendField(base,field){
   const source=Math.sqrt(field.length/4)
   const size=base?.image.width??source
@@ -95,16 +127,7 @@ function appendField(base,field){
     base.image.data=pixels.subarray(0,data.length)
   }
   base.dispose()
-  if(size===source)pixels.set(field,data.length)
-  else{
-    const input=new Uint32Array(field.buffer,field.byteOffset,field.length/4)
-    const output=new Uint32Array(pixels.buffer,data.length)
-    const at=Uint32Array.from({length:size},(_,i)=>Math.floor((i+.5)*source/size))
-    for(let y=0,k=0;y<size;y++){
-      const row=source*at[y]
-      for(let x=0;x<size;x++)output[k++]=input[row+at[x]]
-    }
-  }
+  copyLayer(pixels,data.length,size,field)
   return layerMap(pixels,size,depth+1)
 }
 export function createLayers(){

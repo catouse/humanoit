@@ -1,4 +1,5 @@
 import {decodeBeardSites} from './beard-sites.js'
+import {decodeLengths} from './strand-lengths.js'
 
 // Small, editable groom fields in follicle space. No pixels, image locations
 // or detector landmarks travel with a preset. Each half stores row-major
@@ -54,6 +55,15 @@ export function normalizeGroomPhoto(value){
         (id<2560)!==(lock<2560)||(id<2560?mask&2:mask&4))return null
       prev=id
       fields.locks.push(row.slice())
+    }
+  }
+  if(value.lengths!==undefined){
+    const cuts=value.lengths
+    if(!cuts||typeof cuts!=='object'||Array.isArray(cuts)||!Object.keys(cuts).length)return null
+    fields.lengths={}
+    for(const [layer,field] of Object.entries(cuts)){
+      if(!(layer==='brow'?fields.locks:fields[layer+'Sites'])||!decodeLengths(layer,field))return null
+      fields.lengths[layer]={version:1,data:field.data.slice()}
     }
   }
   return Object.keys(fields).length?fields:null

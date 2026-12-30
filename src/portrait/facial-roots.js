@@ -1,4 +1,5 @@
 import {fittedSites} from './beard-sites.js'
+import {strandLengths} from './strand-lengths.js'
 import {Vector3} from 'three'
 import {random,sat,smooth,bell,lerp} from './surface.js'
 import {beardZones} from './fidelity-settings.js'
@@ -168,7 +169,7 @@ function swirl(anchor,candidate,flow,strengths){
   return 0
 }
 
-function density(look,layer){
+export function rootDensity(look,layer){
   if(layer==='fuzz')return ()=>look.fuzzDensity*.01
   const beard=sat((look.beardDensity??0)*.01)
   if(layer==='mustache'){
@@ -244,8 +245,9 @@ export function rootCoverage(field,centerFill=0){
 
 function rootEvaluator(anchor,look,layer,sample,eligible){
   const fitted=fittedSites(look,layer)?.sites
+  const scales=strandLengths(look,layer)?.scales
   const center=look.faceGroomPhoto?.mustacheSites?.centerFill
-  const coverage=density(look,layer),vary=look[layer+'Variation']*.01
+  const coverage=rootDensity(look,layer),vary=look[layer+'Variation']*.01
   const trimRegion=layer==='beard'&&regional(look,'LengthMm')
   const rotate=layer==='beard'&&regional(look,'Direction')
   const strengths=beardZones.map(zone=>(look['beard'+zone+'Swirl']??0)*.01)
@@ -279,7 +281,8 @@ function rootEvaluator(anchor,look,layer,sample,eligible){
     const trim=lerp(1,field.trim??1,sat(4*vary))
     const varied=trim*Math.max(.1,1+vary*(.89*noise()+.72*clump))
     const cut=trimRegion?trimRegion(field,length):length
-    const reach=cut?Math.min(maxLength,Math.max(0,edit.guideLengthMm??cut*edit.length*varied)):0
+    const natural=cut?Math.min(maxLength,Math.max(0,edit.guideLengthMm??cut*edit.length*varied)):0
+    const reach=scales?Math.min(maxLength,natural*(scales.get(id)??1)):natural
     const diameter=look[layer+'DiameterMm']*edit.diameter*Math.max(.2,1+vary*(.56*noise()+.56*clump))
     const free=(1-edit.weight)*(1-.85*(edit.clump??0))
     const direction=(look[layer+'Direction']+(rotate?rotate(field,0):0))*Math.PI/180

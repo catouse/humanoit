@@ -5,6 +5,7 @@ export const faceViews=['triptych','eyes','lips']
 // Previously a Head render with three angles was stored under "comparison".
 // Keep that evidence on resume, but never present it as a matched sheet.
 const missingViews=node=>faceViews.filter(slot=>!node.outputs[slot]||node.headStamp&&node.proofStamps?.[slot]!==node.headStamp)
+const denseHint='For a remaining surface gap on a placed face, use a fresh wizard-linked humanoit_head_overview, inspect humanoit_head_mask, then preview humanoit_fit_dense_head. Check both lips and the chin underside before applying. '
 const compare='For a comparison call humanoit_wizard_publish with nodeId "head", slot "fit-preview", capture:{}. The editor pairs approved face-front and face-side with the fitted front and left profile. Keep original photos for detail checks only.'
 
 export function headStep(state){
@@ -19,12 +20,14 @@ export function headStep(state){
   if(head.surface?.decision==='preview'&&head.surface.safetyFlags?.length)return {label:'Check the flagged fit',
     action:'The measured candidate failed safety checks. Inspect '+head.surface.safetyFlags.join(', ')+'. Recheck the seven marks with the same scan, or use retainHead with the measured reason. Do not apply an unsafe fit.'}
   if(head.surface?.decision==='preview')return {label:'Review the surface fit',
-    action:(head.surface.orbit?'Inspect scan-orbit, both distance directions and the worst contour. ':'')+'Review the held-out distances, regressions and motion. Apply a safe improvement via humanoit_apply_head_fit, or use retainHead with the specific reason for keeping the original. Refresh an expired preview from the same file.'}
+    action:(head.surface.orbit?'Inspect scan-orbit, both distance directions and the worst contour. ':'')+
+      (head.surface.dense?'Check triangle centres, under-chin coverage, protected motion and the jaw sweep. ':'Review the held-out distances, regressions and motion. ')+'Apply a safe improvement via humanoit_apply_head_fit, or use retainHead with the specific reason for keeping the original. Refresh an expired preview from the same file.'}
   const last=head.headReviews?.at(-1)
   if(last&&last.verdict!=='PASS')return {label:'Rework Head',action:last.notes+' Recheck and publish a fresh fit-preview.'}
   const missing=missingViews(head)
   if(missing.length)return {label:'Eyes, lips and skin',
-    action:(head.surface?.orbit?'Recheck geometry edits with humanoit_verify_head using the intensive overviewId. ':'')+'Check pitch and scale first. '+lipGuidance+' Check eyes, brows, skin, lighting and neck. Publish supporting Head captures in slots '+missing.join(', ')+'. '+compare}
+    action:(head.scanFile&&!head.surface?.dense?denseHint:'')+
+      (head.surface?.orbit?'Recheck geometry edits with humanoit_verify_head using the same overviewId. ':'')+'Check pitch and scale first. '+lipGuidance+' Check eyes, brows, skin, lighting and neck. Publish supporting Head captures in slots '+missing.join(', ')+'. '+compare}
   if(last?.role==='lead')return {label:'Head ready for review',action:'Keep the character unchanged. Request review with agents:[] and inspect the fresh review-sheet.'}
   if(last?.role==='critic')return {label:'Lead inspection',action:'Inspect this exact preview and crops personally. Record lead headVerdict with geometry, portrait and motion findings.'}
   return {label:'Check likeness and motion',

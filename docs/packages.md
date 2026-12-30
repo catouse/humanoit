@@ -38,7 +38,11 @@ The [v1.1 file inventory](#file-inventory) checks the older Companion pack. The 
 
 ### Release configuration
 
-The packaged browser server accepts an approved version 1 manifest as JSON in `HUMANOIT_CHARACTER_MANIFEST`. Without it, character routes return 404. Each file must be available at `character/<sha256>` in the configured object store. The server resolves the three named worker inputs from those same objects. Library files including face matching, pose matching and anatomy use `library/<sha256>`. The build never uploads these objects. Preview files and paths must stay private.
+The packaged browser server uses two approved version 1 manifests supplied as JSON. Keep `HUMANOIT_CHARACTER_MANIFEST` and its objects available for existing tabs, their workers and local setup at `/character/`. Set `HUMANOIT_FITTED_CHARACTER_MANIFEST` for the current web editor at `/character/fitted/`. Both the editor and its workers use that prefix. If the fitted variable is absent, the editor falls back to the original profile. Without the original variable both routes return 404.
+
+Each file must be available at `character/<sha256>` in the configured object store. The server resolves the three named worker inputs from the corresponding manifest. Library files including face matching, pose matching and anatomy use `library/<sha256>`. The build never uploads these objects. Preview files and paths must stay private.
+
+To verify a rebuilt Petite release, run `node scripts/qa/petite-export.mjs http://127.0.0.1:5848` against the running preview and `node scripts/qa/petite-export.mjs https://humanoit.dev` after deployment. Compare the reported character revisions. The check saves a new Petite in temporary browser storage and exports the default rigged GLB. It cancels and fails on an agreement prompt. A new project on the original hosted revision still triggers that prompt even with the latest editor code.
 
 ## Local beard fitting
 

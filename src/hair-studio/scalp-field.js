@@ -59,7 +59,9 @@ export function scalpField(body,head){
     }
     data[k]=Math.min(255,data[k]+extra)
   }
-  return fromScalp(data)
+  // Preserve the unpadded skin for fine short strands. Collision solvers,
+  // baked contacts and serialized fields still use the conservative radius.
+  return {...fromScalp(data),surface:samples}
 }
 
 // Below the jaw a grazing ray can hit the shoulder instead of the neck.
@@ -111,7 +113,24 @@ vec3 projectScalp(vec3 p,vec3 r,float len,float margin){
   float latitude=atan(r.y,horizontal);
   float angle=mix(latitude,max(latitude,${neckLatitude}),neck);
   vec2 uv=vec2(.5+atan(r.x,r.z+.0000001)/6.2831853,.5+angle/3.14159265);
-  float skin=.2*textureLod(skinRadius,uv,0.).r;
+  vec2 radii=.2*textureLod(skinRadius,uv,0.).rg;
+  float skin=radii.r;
+  #if defined(SHORT_STRAND_CONTACT) && defined(FINE_STRANDS)
+  // The broad collision envelope bridges the helix. Close-cut sideburns
+  // need the actual skin in front of it. Preserve the envelope at the ear,
+  // on loose strands, for long hair and under headwear. Coordinates are
+  // portrait-local metres from skinOrigin. The forward ear limit is 14 mm.
+  if(radii.g>0.&&hairCover.w<=0.&&fiberLength<.090){
+    float temple=smoothstep(.014,.019,r.z)*(1.-smoothstep(.036,.047,r.z))
+                *smoothstep(-.031,-.021,r.y)*(1.-smoothstep(.017,.032,r.y))
+                *smoothstep(.043,.058,abs(r.x));
+    float close=(1.-smoothstep(-.0052,-.0008,len-radii.g))
+               *(1.-smoothstep(.065,.090,fiberLength));
+    // A dense underlayer can sit one fibre radius above the rounded-up
+    // surface. Remove the generic extra margin only in that underlayer.
+    skin=mix(skin,radii.g+.00008-margin,temple*close);
+  }
+  #endif
   vec3 fitted=fitToScalp(p,r,len,skin+margin);
   if(neck==0.)return fitted;
   float radial=max(0.,(skin+margin)/len-1.);

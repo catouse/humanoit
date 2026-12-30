@@ -15,13 +15,14 @@ import {checkedFootDetail} from '../extremities/foot-detail.js'
 import {checkedHandDetail} from '../extremities/hand-detail.js'
 import {checkDentalIdentity} from '../head/dental-identity.js'
 import {checkSmoothing} from '../head/smoothing.js'
+import {checkWrap} from '../head/wrap.js'
 import {outfitName} from '../clothing/outfits.js'
 import {samePose} from '../clothing/rest-fit.js'
 import {captureFace} from './face-recipe.js'
 import {normalizeWardrobe} from '../clothing/wardrobe.js'
 import {checkWardrobeSize,wardrobeBudget} from '../clothing/wardrobe-size.js'
 export {checkWardrobeSize}
-import {checkFaceSteps} from '../head/operations.js'
+import {checkFaceSteps,faceWraps} from '../head/operations.js'
 import {web} from '../platform/host.js'
 import {normalizeSavedProject} from './legacy-project.js'
 import {detachRig,rigSlots,validateRig} from '../rig/schema.js'
@@ -42,7 +43,8 @@ import {gluteSettings} from '../epic/glutes.js'
 import {breastSettings} from '../epic/breasts.js'
 import {referenceSlots,validateReference} from './reference-data.js'
 import {checkedMaterialSet,materialFiles} from '../studio/material-slots.js'
-import {textureSlots,legacyTextureSlots} from '../studio/overrides.js'
+import {validateFaceChroma} from '../skin/face-chroma.js'
+import {paintSlots,legacyTextureSlots} from '../studio/overrides.js'
 import {verifiedQuality} from '../studio/quality.js'
 import {normalizeCloseLights} from '../studio/close-light.js'
 import {readViewpoint} from '../studio/view.js'
@@ -62,11 +64,15 @@ const current='forma.current.v4'
 const json=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 const forbidden=new Set(['prototype','__proto__','constructor'])
 function plain(x){return x!=null&&typeof x==='object'&&!Array.isArray(x)}
-function safe(v,level=0,rigEntry=false){
+// Only the fixed-size offset strings checked by checkFaceSteps can exceed
+// the ordinary limit inside a face. Keep validating the enclosing record.
+function safe(v,level=0,rigEntry=false,wraps){
   if(level>18)throw Error('Project nesting is too deep')
-  if(Array.isArray(v))return v.map(t=>safe(t,level+1))
+  if(Array.isArray(v))return v.map(t=>safe(t,level+1,false,wraps))
   if(plain(v))return Object.fromEntries(Object.entries(v).filter(([k])=>!forbidden.has(k)).map(([k,x])=>
-    [k,rigEntry&&k==='bytes'&&Number.isSafeInteger(x)&&x>0&&x<=100e6?x:safe(x,level+1,level===1&&rigSlots.includes(k))]))
+    [k,rigEntry&&k==='bytes'&&Number.isSafeInteger(x)&&x>0&&x<=100e6?x:
+      k==='offsets'&&typeof x==='string'&&wraps?.has(v)?x:
+      safe(x,level+1,level===1&&rigSlots.includes(k),!level&&k==='head'?faceWraps(x):wraps)]))
   if(typeof v==='string'&&v.length>2048)throw Error('Unexpected data in project')
   if(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>1e7))throw Error('Invalid project value')
   return v
@@ -315,7 +321,7 @@ export function normalizeProject(input,library){
     if(engine==='epic'&&Object.keys(detail).length)s.look.handDetail=detail
     else delete s.look.handDetail
   }
-  for(const key of ['mapFaceStrength','mapFaceDetail','mapBodyStrength'])if(key in s.look)s.look[key]=clamp(Number(s.look[key])||0,0,100)
+  for(const key of ['mapFaceStrength','mapFaceDetail','mapFaceScatter','mapFaceChromaStrength','mapBodyStrength'])if(key in s.look)s.look[key]=clamp(Number(s.look[key])||0,0,100)
   if('glutes' in s.detail){
     const validated=gluteSettings(s.detail.glutes)
     if(validated)s.detail.glutes=validated
@@ -364,7 +370,7 @@ export function normalizeProject(input,library){
   if('globalScale' in source)s.globalScale=globalScale(source)
   s.bodyDelta=clamp(Number.isFinite(s.bodyDelta)?s.bodyDelta:1,0,1)
   s.amount=clamp(Number.isFinite(+s.amount)?+s.amount:100,0,100)
-  const slots=['outer','head','bottom','body','face','groom',...textureSlots,...posedSlots,...legacyTextureSlots,...materialFiles,...referenceSlots,...rigSlots]
+  const slots=['outer','head','bottom','body','face','groom',...paintSlots,...posedSlots,...legacyTextureSlots,...materialFiles,...referenceSlots,...rigSlots]
   for(const [slot,x] of Object.entries(s.attachments)){
     if(!plain(x)||typeof x.id!=='string'||!/^[0-9a-f]{64}$/.test(x.id))throw Error('Invalid attachment reference')
     if(voiceSlot(slot))checkVoice(slot,x)
@@ -372,6 +378,7 @@ export function normalizeProject(input,library){
     else if(!slots.includes(slot))throw Error('Invalid attachment reference')
   }
   validatePoseCharts(s.attachments)
+  if(s.attachments.mapFaceChroma)validateFaceChroma(s.attachments.mapFaceChroma)
   validateRig(s)
   for(const slot of referenceSlots)if(s.attachments[slot])validateReference(s.attachments[slot],slot)
   if(s.look.hair==='studio'||s.look.groom)validateGroom(s.look.groom,!!s.attachments.groom,{project:true})
@@ -588,6 +595,20 @@ function projectLimit(doc){
 function checkProjectSize(doc,length){
   if(length>projectLimit(doc))throw Error('This archive exceeds the local project budget')
 }
+// A preview may offer an edit only if its project.json can be saved. Use
+// the compact fallback from projectFiles. Detached files contribute just
+// their SHA-256 strings, so this check never loads or hashes the wardrobe.
+export function preflightProject(state){
+  const {wardrobe,faceLibrary,lipLibrary,...doc}=state
+  for(const layer of faceWraps(doc.head))checkWrap(layer)
+  const hash='0'.repeat(64)
+  if(faceLibrary?.length)doc.faceLibraryHash=hash
+  if(lipLibrary?.length)doc.lipLibraryHash=hash
+  if(wardrobe)doc.wardrobeHash=hash
+  const bytes=strToU8(JSON.stringify(doc)).length
+  checkProjectSize(doc,bytes)
+  return {bytes,limit:projectLimit(doc)}
+}
 function readDocument(bytes){
   if(bytes.byteLength>projectBudget+lipBudget)throw Error('Choose a valid Humanoit file')
   const doc=JSON.parse(strFromU8(bytes))
@@ -667,7 +688,7 @@ const migrations=new WeakSet()
 export const needsPrivateCopy=state=>migrations.has(state)
 async function prepareOlderProject(state,files,changed){
   if(import.meta.env?.HUMANOIT_PROFILE_ONLY&&await migratePartOffsets(state.head))changed=true
-  const paint=textureSlots.some(k=>state.attachments[k]&&!state.attachments[k].chart)
+  const paint=paintSlots.some(k=>state.attachments[k]&&!state.attachments[k].chart)
   if(state.attachments.body||state.attachments.face||paint){
     const {prepareMigration}=await import('../character/project-migration.js')
     if(await prepareMigration(state,files,paint))changed=true

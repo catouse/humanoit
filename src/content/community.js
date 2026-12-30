@@ -47,7 +47,7 @@ function checkState(state){
   for(const item of state.wardrobe?.items??[])if(/"(?:data|blob):/i.test(JSON.stringify(item)))
     throw Error('Remove the garment “'+item.name+'”. It contains embedded images.')
   for(const key of ['faceMap','lipMap'])if(state.look?.[key])throw Error('Remove the '+(key==='faceMap'?'photo detail':'lip map')+' from the face.')
-  if(state.head?.partOffsets)throw Error('Remove the fitted scan detail from the face.')
+  if(state.head?.partOffsets||state.head?.wrap)throw Error('Remove the fitted scan detail from the face.')
   for(const key of [...personal,'faceLibrary','lipLibrary'])if(Object.hasOwn(state,key))throw Error('Remove '+key+' from the character.')
   const visit=(value,path)=>{
     if(typeof value==='string'){

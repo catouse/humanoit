@@ -15,7 +15,8 @@ import {baseColor,baseLayerGLSL,studioTint} from './base-layer.js'
 import {slotSurface,slotSurfaceGLSL} from './slot-surface.js'
 import {keyDiskReceiver} from './key-disk.js'
 import {inheritSource} from './material-slots.js'
-import {createOverrides,overrideGLSL} from './overrides.js'
+import {faceChromaPass} from '../skin/face-chroma.js'
+import {createOverrides,faceScatterPass,overrideGLSL} from './overrides.js'
 import {currentQuality} from './quality.js'
 import {lipField,lipTextures} from '../portrait/vermilion.js'
 import * as T from 'three'
@@ -152,6 +153,9 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  float collar=nativeTiles?1.-smoothstep(1.38,1.46,y):clamp(((1.-vTileUV.y)/.985-.9)*10.,0.,1.);
  if(collarLayer>=0.&&customBlend>0.)collar=texture(customLayers,vec3(vTileUV.x*2.,1.-vTileUV.y,collarLayer)).a;
  customDetail(tissue.pigment,cavity,mapped,collar);
+ #if defined(FACE_CHROMA_MAP) || defined(FACE_CHROMA_PROBE)
+   tissue.pigment=correctedFaceChroma(tissue.pigment);
+ #endif
  MakeupSample paint=applyMakeup(tissue.pigment,tissue.rough,cavity);
  lipstickFinish(tissue,paint,p);
  materialInstance(tissue,paint);
@@ -242,7 +246,7 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
 
 export async function createSurface(body,{studio=false}={}){
   const complexion=complexionUniforms(),skin=skinMaterial(complexion)
-  const overrides=createOverrides(),makeup=makeupMaterial(),slots=slotSurface()
+  const overrides=createOverrides(!!body.nativeOnly),makeup=makeupMaterial(),slots=slotSurface()
   const motion=skinMotion(overrides.posed)
   const uniforms={
     ...slots.uniforms,...motion.uniforms,lashShadow:{value:1},
@@ -625,6 +629,8 @@ export async function createSurface(body,{studio=false}={}){
     quality(look.quality)
     slots.update(look)
     overrides.update(look,body.engine==='epic'?footComplexion(look.footDetail):undefined)
+    faceScatterPass(material,uniforms.customFaceScatter.value)
+    faceChromaPass(material,uniforms.customFaceChroma.value.y)
     if(head!==undefined)motion.frame(head?.raw,controls,look)
     else motion.update(look)
     makeup.update(look)

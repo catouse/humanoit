@@ -93,6 +93,7 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null,onGroom,pro
     uniforms.lashShadow={value:0}
   }
   const mat=new T.ShaderMaterial({
+    defines:tile!==1&&uniforms.customFaceChroma?.value.y>0?{FACE_CHROMA_MAP:1}:{},
     uniforms,depthTest:false,depthWrite:false,side:T.DoubleSide,
     vertexShader:(visibility?'attribute float fiberAccess;\n':'')+(body.tileUV?'attribute vec2 paintUV;\n':'')+surface.attrs+`
       uniform vec2 bakeTile;

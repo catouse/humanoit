@@ -1,3 +1,4 @@
+import {headCacheKey} from '../head/cache-key.js'
 import {namedTapes} from './tapes.js'
 import {headLandmarks,headRanges} from './head-landmarks.js'
 import {shapeContour} from './contour.js'
@@ -51,6 +52,7 @@ export async function loadEpic(options={}){
   const solve=identityMixer(data,fitter,presets)
   const normal=new Float32Array(data.base.length)
   let key='',rest,head,loadingHead,fitKey='',base,anatomyKey='',anatomy,digitKey,digitRest,contourKey,contourRest
+  const keyForHead=headCacheKey()
   let native,loadingNative
   async function enableReference(){
     if(native)return native
@@ -137,7 +139,7 @@ export async function loadEpic(options={}){
       contourKey=profileKey
     }
     const facePreview=options.posePreview?.face
-    const cache=JSON.stringify([profileKey,options.head,!!options.inspectTeeth,!!facePreview])
+    const cache=keyForHead(options.head,profileKey,!!options.inspectTeeth,!!facePreview)
     if(cache!==key){
       rest=contourRest
       if(head&&options.head)rest=head.apply(rest,options.head,!!options.inspectTeeth,facePreview)

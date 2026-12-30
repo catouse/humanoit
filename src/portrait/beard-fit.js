@@ -1,5 +1,6 @@
-import {bindGroom,groomMismatch} from './fiber-recipe.js'
+import {groomTopology,mergedGroomRecipe} from './fiber-recipe.js'
 import {readFidelity} from './fidelity-file.js'
+import {replaceStrandLengths} from './strand-lengths.js'
 
 // Only these cut controls come from the solver. Keep pigment, lighting,
 // non-beard brushes and brow grids/locks on the receiving character.
@@ -14,18 +15,17 @@ const lower=stroke=>['beard','mustache'].includes(stroke.region)
 export const retainedStrokes=look=>(look.faceGroom??[]).filter(s=>!lower(s))
 
 export function beardPatch(look,fit,body){
-  for(const source of [look,fit]){
-    const error=groomMismatch({...source,faceFidelity:true},body)
-    if(error)throw Error(error)
-  }
+  const fiberRecipe=mergedGroomRecipe([look,fit],groomTopology(body))
   const {beard,mustache}=fit.faceGroomPhoto??{}
   if(!beard?.every(Boolean)||!mustache?.every(Boolean))throw Error('Expected both halves of the beard and mustache fields.')
   const faceGroom=[...retainedStrokes(look),...(fit.faceGroom??[]).filter(lower)]
   if(faceGroom.length>256)throw Error('Combined facial strokes exceed 256. Refit on this project to reserve room.')
   const patch={faceFidelity:true,faceGroom,faceGroomPhoto:{...look.faceGroomPhoto,beard,mustache}}
-  for(const key of ['beardSites','mustacheSites']){
+  for(const layer of ['beard','mustache']){
+    const key=layer+'Sites'
     delete patch.faceGroomPhoto[key]
     if(fit.faceGroomPhoto[key]!==undefined)patch.faceGroomPhoto[key]=fit.faceGroomPhoto[key]
+    replaceStrandLengths(patch.faceGroomPhoto,layer,fit.faceGroomPhoto.lengths?.[layer])
   }
   if(!look.faceFidelity){
     patch.skinMotion=look.skinMotion??false
@@ -33,8 +33,8 @@ export function beardPatch(look,fit,body){
     patch.fiberQuality=look.fiberQuality??'high'
   }
   for(const key of Object.keys(beardCut))patch[key]=fit[key]??beardCut[key]
-  bindGroom(patch,body)
-  if(look.fiberSeed!==undefined)patch.fiberSeed=look.fiberSeed
+  patch.fiberRecipe=fiberRecipe
+  patch.fiberSeed=look.fiberSeed??0
   // The five base coverage sliders live in appearance, outside readFidelity.
   const result=readFidelity(patch)
   for(const key of ['beardDensity','beardCheeks','beardChin','beardMustacheDensity','beardSoulPatchDensity']){

@@ -87,7 +87,7 @@ function paint(shape=true){
   if(frame)return
   frame=requestAnimationFrame(()=>{
     frame=0
-    if(dirty)stage.fit(proposal?{...doc,head:proposal}:baseline?{...doc,head:{...doc.head,precision:null,anatomy:null}}:doc,expression,clay)
+    if(dirty)stage.fit(proposal?{...doc,head:proposal}:baseline?{...doc,head:{...doc.head,precision:null,anatomy:null,wrap:undefined}}:doc,expression,clay)
     dirty=false
     stage.render()
     gizmo.update()

@@ -17,6 +17,8 @@ Respect [asset handling](../../AGENTS.md). Use an existing authorized private me
 
 For an authorized job, keep the exact source crop and settings, job ID and state. Check an existing job after a timeout. Recover the completed download before considering another generation. Verify the file decodes, contains the intended surfaces and has plausible extents, triangle count, orientation and pose. Separate accessories and hair only on a working copy. Inspect toes, thumbs, eyelids, nostrils and the jaw underside in profile. Mark unreliable areas and hold out original views.
 
+For appearance, use [the calibrated portrait checks](../humanoit-fitting/references/first-pass.md#check-lips-and-transfer-skin-color) once the shape and groom are stable. Keep the reconstructed scan for geometry. Exclude hair, highlights and cast shadows from color transfer. Leave sparse or contradictory evidence unpainted.
+
 ## Prepare a mouth patch
 
 For high-fidelity closed lips, reuse a verified local patch first. An additional Nano Banana or Tripo job needs its own authorization. Keep the whole-head task and the mouth study separate. Respect a disabled provider and any review stops.
@@ -28,6 +30,8 @@ For high-fidelity closed lips, reuse a verified local patch first. An additional
 ## Choose the target representation
 
 - **Editable portrait** — Use [Face → Precision → Reference](../humanoit-face/SKILL.md) with seven landmarks and Fit sliders. Keep the transform and sample mask fixed. Follow surface fitting with real image contours and mid-expression checks.
+- **Fine skin relief on an already fitted head** — Use [dense facial fitting](../humanoit-face/SKILL.md#refine-facial-skin-with-a-dense-mask) via `humanoit_head_mask` and `humanoit_fit_dense_head`. Trace trustworthy skin on the neutral wearer. Keep hair, fused eyelashes, false nostril closures and uncertain depth outside the mask. The fit preserves Humanoit vertex order and connectivity. Check both views before accepting it.
+- **Fine detail left after surface fitting** — For a private [geometry and normal-map study](../humanoit-fitting/references/first-pass.md#fit-geometry-and-scan-detail-in-one-command), reuse the authorized mesh, reviewed mask and frozen registration. Inspect coverage and the same face with and without the map under matched lights. An unsupported fold in a generated scan can become a convincing false shadow.
 - **Editable proportions from a full figure** — Use [the body workflow](../humanoit-body/SKILL.md). Retain native controls when the user wants an anatomical match. A dense vertex transfer can hide a missing or ineffective anatomical control.
 - **Different topology** — Open **Presets → Conform mesh → Different topology**. Use Custom mesh to fit the editor's topology to a scan. For a head alone the dialog also supports a head fit onto the active body. Use the UI for head-only, separate head surfaces or camera constraints.
 - **Identical indexed layout** — Check vertex order, connectivity and scope before using Conform. Visual similarity or equal counts alone cannot establish correspondence. If the exact input topology is the deliverable, retain the authorized original separately and disclose any conversion.

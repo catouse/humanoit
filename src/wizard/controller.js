@@ -484,6 +484,11 @@ export function trackHead(wizardId,file){
       const {samples,alignmentRmsMm,addedPoints,motion,safetyFlags,final}=result
       const report={...(result.detail&&{detail:result.detail}),samples,alignmentRmsMm,addedPoints,blinkSteps:motion.steps,
         motionFlags:motion.flags.length,safetyFlags,meanMm:final.All?.mean,p90Mm:final.All?.p90}
+      if(result.dense){
+        const {eligible,matched,moved,protectedMoveMm}=result.dense
+        report.dense={eligible,matched,moved,protectedMoveMm,jawSteps:result.jaw.steps}
+        report.motionFlags+=result.jaw.flags.length
+      }
       const added=new Map()
       let files=[]
       if(result.orbit){

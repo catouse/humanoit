@@ -335,12 +335,14 @@ test('Realistic preview toggles and diffusion round-trip through MCP as typed se
   ctx.stage={figure:{}}
   const expected=call('get_preview')
   const renderStyle='realistic'
-  const settings={portrait:true,deepDiffusion:true,matteFloor:true,diffusion:35}
+  assert.equal(expected.settings.realistic.dermisSplit,false)
+  const settings={portrait:true,deepDiffusion:true,dermisSplit:true,matteFloor:true,diffusion:35}
   const result=call('set_preview',{renderStyle,settings,expected})
   assert.deepEqual(result.settings.realistic,{...expected.settings.realistic,...settings})
   assert.deepEqual(call('get_preview'),result)
   assert.throws(()=>call('set_preview',{renderStyle,settings:{portrait:1}}))
   assert.throws(()=>call('set_preview',{renderStyle,settings:{diffusion:true}}))
+  assert.throws(()=>call('set_preview',{renderStyle,settings:{dermisSplit:1}}))
   assert.throws(()=>call('set_preview',{renderStyle,expected}),/Preview changed/)
   assert.equal(ctx.undo.length,1)
 })
@@ -413,6 +415,25 @@ test('face map layering appears only with a face map and clamps to its range',()
   assert.equal(ctx.s.look.mapFaceDetail,60)
   assert.throws(()=>call('set_controls',{changes:[{id:ids[0],value:140}]}))
 })
+test('independent face chroma is discoverable while attached and cannot enable inactive overrides',()=>{
+  const {ctx,call}=editor()
+  const ids=['appearance.mapFaceChromaStrength']
+  const controls=()=>call('list_controls',{ids}).controls
+  assert.throws(controls)
+  ctx.s.attachments={mapFaceChroma:{id:'a'}}
+  Object.assign(ctx.s.look,{textureOverrides:false,mapFaceStrength:43,mapFaceDetail:74,mapFaceScatter:12})
+  const original={...ctx.s.look}
+  assert.equal(controls()[0].value,100)
+  for(const value of [0,61,100]){
+    call('set_controls',{changes:[{id:ids[0],value}]})
+    assert.equal(controls()[0].value,value)
+    assert.deepEqual(ctx.s.look,{...original,mapFaceChromaStrength:value})
+  }
+  assert.throws(()=>call('set_controls',{changes:[{id:ids[0],value:101}]}))
+  delete ctx.s.attachments.mapFaceChroma
+  assert.throws(controls)
+})
+
 test('arm pose batches keep other axes, respect locks and label manual target edits as pins',()=>{
   const {ctx,call}=editor()
   ctx.s.angles={upperarm_l:[1,2,3]}

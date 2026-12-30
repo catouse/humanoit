@@ -55,7 +55,7 @@ export async function localModelOnly(home,web=false){
   const {assets,body}=await loadIsolated(home)
   const {materialSurface}=await import('./native-surface.mjs')
   const {bakeProfileMaps}=await import('../../services/character-maps/index.mjs')
-  const {componentRoute}=await import('../../src/character/components.js')
+  const {browserProfile,componentRoute}=await import('../../src/character/components.js')
   const fitted=body.surfaceFit?await (await import('./fitted-materials.mjs')).readFittedMaterials(home,body):null
   assets.set('layout.bin',fitted?.layout??materialSurface(body).get('layout.bin'))
   const routes=new Map([...assets].map(([k,v])=>[componentRoute+k,v]))
@@ -75,6 +75,9 @@ export async function localModelOnly(home,web=false){
     }
     const revision=createHash('sha256').update(JSON.stringify(files)).digest('hex')
     routes.set('/character/manifest.json',Buffer.from(JSON.stringify({version:1,revision,files})))
+    // Local preview has one profile. Alias only the public character files,
+    // before any private compatibility or import routes are added.
+    for(const [path,data] of [...routes])routes.set(browserProfile+path.slice('/character/'.length),data)
   }
   const {mountCompatibility}=await import('./local-compatibility.mjs')
   await mountCompatibility(home,routes)

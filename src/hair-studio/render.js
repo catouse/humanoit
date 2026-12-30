@@ -172,7 +172,19 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
     motion.needsUpdate=true
     restVersion=motion.version
   }
-  const skin=new T.DataTexture(field?.data??new Uint8Array(1),field?.w??1,field?.h??1,T.RedFormat)
+  // A single RG lookup supplies both radii. Leave the packed simulation
+  // field, legacy grooms and imported wigs on the existing R-only path.
+  const shortContact=!!(base.strandOnly&&field?.surface)
+  let radii=field?.data??new Uint8Array(1)
+  if(shortContact){
+    const pair=new Uint8Array(radii.length*2)
+    for(let i=0;i<radii.length;i++){
+      pair[2*i]=radii[i]
+      pair[2*i+1]=field.surface[i]
+    }
+    radii=pair
+  }
+  const skin=new T.DataTexture(radii,field?.w??1,field?.h??1,shortContact?T.RGFormat:T.RedFormat)
   skin.magFilter=skin.minFilter=T.LinearFilter
   skin.wrapS=T.RepeatWrapping
   skin.needsUpdate=true
@@ -238,7 +250,8 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
   // The hair is one batch. Keep depth testing against skin and clothes, but
   // let neighboring fibers contribute fractional coverage to the same pixel.
   const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms,lights:fine,
-    defines:{SHARED_RIBBON:shared,FINE_STRANDS:fine,FIBER_SHAPE:!!(fibers.widths||fibers.times)},
+    defines:{SHARED_RIBBON:shared,FINE_STRANDS:fine,SHORT_STRAND_CONTACT:shortContact,
+      FIBER_SHAPE:!!(fibers.widths||fibers.times)},
     transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       #ifndef FINE_STRANDS

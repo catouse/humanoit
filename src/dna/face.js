@@ -7,7 +7,7 @@ import {gunzipSync} from 'fflate'
 import {Euler,Quaternion,Vector3} from 'three'
 import {Reader,Writer,assemble,descriptor,directory,equalBytes,fileBytes,requireDNA,writeDescriptor} from './format.js'
 import {polygonNormals,transfer} from './geometry.js'
-import {displayName,settings,hash} from './state.js'
+import {displayName,validHeadSettings,hash,withinBudget,descriptorLimit} from './state.js'
 import {fitEyes} from './face-eyes.js'
 import {checkSmoothing} from '../head/smoothing.js'
 
@@ -220,18 +220,9 @@ function readSkeleton(t,data){
   return {joints:Float32Array.from(joints),translations,rotation}
 }
 function valid(value){
-  if(!value||typeof value!=='object'||Array.isArray(value)||!settings(value))return false
+  if(!value||typeof value!=='object'||Array.isArray(value)||!validHeadSettings(value))return false
   try{checkSmoothing(value.smoothing,value.localSmoothing)}catch{return false}
   return true
-}
-// The ordinary editor record keeps its original limit. Only validated
-// per-vertex offsets can use the remaining space in a DNA descriptor field.
-// The writer's settings and digests contain only ASCII.
-const editorLimit=65536,fieldLimit=1024*1024
-function withinBudget(record,text){
-  if(text.length<=editorLimit)return true
-  const {localSmoothing,...head}=record.head
-  return !!localSmoothing&&text.length<=fieldLimit&&JSON.stringify({...record,head}).length<=editorLimit
 }
 export async function faceMetadata(rig,state,source,layers){
   const metadata=new Map()
@@ -239,7 +230,7 @@ export async function faceMetadata(rig,state,source,layers){
   const hashes=await Promise.all(['geom','defn'].map(k=>hash(layers[k])))
   const head=await portableState(rig,state,source,metadata)
   const record={head,hashes},text=JSON.stringify(record)
-  if(withinBudget(record,text))metadata.set(key,text)
+  if(withinBudget(record,text,true))metadata.set(key,text)
   else metadata.clear()
   return metadata
 }
@@ -261,10 +252,10 @@ function fits(fit,snapshot,rig){
 }
 export async function restoreFaceMetadata(desc,layers,rig,snapshot,t){
   const text=desc.meta.get(key)
-  if(!text||text.length>fieldLimit)return null
+  if(!text||text.length>descriptorLimit)return null
   try{
     const record=JSON.parse(text),{head,hashes}=record
-    if(!valid(head)||!withinBudget(record,text))return null
+    if(!valid(head)||!withinBudget(record,text,true))return null
     const actual=await Promise.all(['geom','defn'].map(k=>hash(layers.get(k).payload)))
     if(!actual.every((h,i)=>h===hashes?.[i]))return null
     const resolved=await resolveState(rig,head,desc,snapshot,layers,t)

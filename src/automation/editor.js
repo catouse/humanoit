@@ -45,6 +45,7 @@ export function runEditorCommand(ctx,access,name,input,options={}){
   if(grant!=='inspect'){
     if(access!=='control')throw new CommandError('Inspect only. Ask the user to check Allow editor control in Settings → Integrations → AI assistant (MCP), then close Settings.')
     if((grant==='capture'||name==='humanoit_head_overview'||name==='humanoit_verify_head'||
+      name==='humanoit_head_mask'||name==='humanoit_fit_dense_head'||
       name==='humanoit_fit_head'&&parsed.data.intensive)&&!options.capture)throw new CommandError('Ask the user to allow viewport captures in MCP settings.')
     if((grant==='files'||wizardNeedsFiles(name,parsed.data))&&!options.files)throw new CommandError('Ask the user to allow project files in MCP settings.')
     if(reason)throw new CommandError(reason)

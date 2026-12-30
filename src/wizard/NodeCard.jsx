@@ -398,9 +398,12 @@ export function NodeCard({node,state,imageUrl,act,busy,downloadScan,phase=nodePh
   const details=<>
     {step&&<div className="hw-head-step" title={step.action}>
       <ScanFace size={14}/><strong>{step.label}</strong>
-      {node.surface?.meanMm!=null&&<span title="Mean distance on held-out scan samples for the measured candidate">
+      {node.surface?.meanMm!=null&&<span title={node.surface.dense?
+        "Mean distance on fixed facial samples. The solver can see these vertices. Check triangle centres separately.":
+        "Mean distance on held-out scan samples for the measured candidate"}>
         {node.surface.meanMm.toFixed(2)} mm · {node.surface.motionFlags?
-          node.surface.motionFlags+' flagged poses':node.surface.blinkSteps+' blink checks'}
+          node.surface.motionFlags+' flagged poses':node.surface.dense?
+            node.surface.dense.moved.toLocaleString()+' vertices · '+node.surface.dense.jawSteps+' jaw checks':node.surface.blinkSteps+' blink checks'}
       </span>}
     </div>}
     {phase==='handoff'&&<p>Click <strong>Copy LLM instructions</strong> above and paste them into your assistant’s chat.</p>}

@@ -1,3 +1,4 @@
+import {faceChromaControl} from '../skin/face-chroma.js'
 import {armControl,armValue,setArmValue} from '../epic/arm-controls.js'
 import {ageControl,ageOf,setAge} from '../character/age.js'
 import {poseJoints,poseLocked} from './pose.js'
@@ -288,6 +289,10 @@ export function controlCatalog(ctx,changes=[]){
     if(['BaseColor','Normal'].some(k=>s.attachments?.['mapFace'+k]))fields('appearance','Face maps',[
       {id:'mapFaceStrength',label:'Face map strength',min:0,max:100,unit:'%',step:1,default:100},
       {id:'mapFaceDetail',label:'Skin detail over maps',min:0,max:100,unit:'%',step:1,default:0}
+    ],s.look)
+    if(s.attachments?.mapFaceChroma)fields('appearance','Face maps',[faceChromaControl],s.look)
+    if(s.attachments?.mapFaceNormal)fields('appearance','Face maps',[
+      {id:'mapFaceScatter',label:'Normal map in skin scattering',min:0,max:100,unit:'%',step:1,default:0}
     ],s.look)
     fields('head','Head parameters',fidelity?headFields.map(c=>c.id==='detailScale'?{...c,label:'Fit correction'}:c):headFields,h)
     if(fidelity&&b.head.reliefCount){

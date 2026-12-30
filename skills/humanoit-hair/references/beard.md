@@ -1,6 +1,35 @@
 # Fit an editable short beard and mustache from photos
 
-Start with a saved, fitted Epic character and a private folder outside the checkout. Use the same neutral expression as the reference. The local command writes a new project. The MCP import can then transfer just the lower facial groom back to that same sculpt.
+Start with a saved, fitted Epic character and a private folder outside the checkout. Match the neutral expression to the reference. Use measured coverage for patchy brow and beard work. The separate [two-view workflow](#run-locally) supports MCP import of just the lower facial groom on the same sculpt.
+
+## Measure brow and beard coverage
+
+For uneven density, start from a fitted unrigged Realistic project with Face fidelity enabled. Use a [render lab](../../../scripts/fit/render-lab/README.md) calibration of the same head and the same approved front and left PNGs. Install Face landmarks through Settings → Integrations → Packages. Check the camera alignment before projecting any roots. Keep this whole study outside Git and use a new folder at each step. This workflow writes private project copies. It cannot approve or publish a fit.
+
+Use separate authorized [brow](../../../scripts/fit/facial-hair/brows/README.md) and [beard](../../../scripts/fit/facial-hair/beard/README.md) annotations registered to the original front. Reuse existing evidence. A new provider call needs authorization. Inspect `density.png` and `confidence.png` together. Confident black indicates bare skin. Zero confidence means unknown and preserves the existing groom. Reject unsupported marks, mismatched references and shadows mistaken for hair. The front supplies coverage. Use the left profile to check the result.
+
+```sh
+node scripts/fit/facial-hair/brows/index.mjs "$front" "$browOverlay" --out "$brows"
+node scripts/fit/facial-hair/beard/index.mjs --front "$front" --overlay "$beardOverlay" \
+  --left "$left" --out "$beard"
+sampler=scripts/fit/facial-hair/sampling/index.mjs
+node "$sampler" "$project" --url "$HUMANOIT_URL" --front "$front" --left "$left" \
+  --lab "$lab" --brow "$brows" --beard "$beard" --diagnostics --out "$density"
+```
+
+Set `$lab` to the calibration folder containing `lab.packet`. Omit one detector and its field option to fit a single region. For a Web target add `--web-url "$WEB_URL" --web-project "$webProject"` to the sampler. Each runtime binds its own roots. Check `before.png`, `after.png`, `roots.json` and `report.json` for density bands, bare patches, eyelid or lip crossings and reopened root counts. Verify both targets separately.
+
+### Measure or adjust length after density
+
+Keep the selected `candidate.humanoit` beside its report. Use the same fields and calibration. Run the following command with `--measure` in place of `--length density --factor 1.8` for measurements only. For a length trial use a new output directory.
+
+```sh
+node "$sampler" "$density/candidate.humanoit" --url "$HUMANOIT_URL" \
+  --front "$front" --left "$left" --lab "$lab" --brow "$brows" --beard "$beard" \
+  --length density --factor 1.8 --out "$lengthRun"
+```
+
+For the paired Web run append `--web-url "$WEB_URL" --web-project "$density/web/candidate.humanoit"`. At full confidence, target strand length equals the saved length times the factor times the measured density. Use a positive factor up to 2. Confidence blends toward the original length where uncertain. This changes brow and beard lengths only. Density, direction, color and the separate mustache stay fixed. Compare the reopened arcs and root counts with the density pass. Inspect both profiles, blink, smile and jaw contact. Keep the density project if the length trial regresses. See [the sampling checks](../../../scripts/fit/facial-hair/sampling/README.md) and recalibrate the selected groom before [skin transfer](../../humanoit-fitting/references/first-pass.md#check-lips-and-transfer-skin-color).
 
 ## Run locally
 
@@ -34,7 +63,7 @@ The trial stores per-root density and side variation alongside the editable grid
 
 For short dark facial hair on a native Petite head, add `--shadow` to the same command. Use Studio shading, inherited materials and 100% face map strength. Keep a clean source. The command refuses an occupied Face Occlusion slot, hidden texture overrides or incompatible shading. Omit the flag for the standard strands-only fit. No renderer changes or extra models are required.
 
-The script estimates a short cut from visible coverage and contrast, allows variation around the comb field and renders the editable groom. It projects strand segments onto the head and estimates how much light reaches the skin from their width, projected length, overlap, color and distance from the surface. A comparison with the registered views increases this effect where the beard still looks too light. The skin pigment stays unchanged. This is an approximation for short hair. Check strong lighting, sparse edges, curls and the sideburn transition by eye. Long and light beards need separate evaluation.
+Never copy shadows from the photograph into a texture. This separate contact approximation starts from the rendered strands. The script estimates a short cut from visible coverage and contrast, allows variation around the comb field and renders the editable groom. It projects strand segments onto the head and estimates how much light reaches the skin from their width, projected length, overlap, color and distance from the surface. A comparison with the registered views increases this effect where the beard still looks too light. The skin pigment stays unchanged. This is an approximation for short hair. Check strong lighting, sparse edges, curls and the sideburn transition by eye. Long and light beards need separate evaluation.
 
 - Compare `preview-{front,45,left}.png` with `recheck-{front,45,left}.png` for the same groom before and after the map. Also compare the whole face and profile against the references. Inspect the lip, center part, patch, cheeks, jaw and neck. A failed run can leave a partial or rejected trial. Only use outputs after a successful exit and visual review.
 - `hair-visibility.png` is the neutral multiplier with white for unshaded areas. `face-occlusion.png` combines it with the original face occlusion for the editor. Only the combined map goes into the trial, in Face Occlusion.

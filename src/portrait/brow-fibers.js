@@ -6,6 +6,7 @@ import {browSection} from './brows.js'
 import {fidelitySettings} from './fidelity-settings.js'
 import {applyGroomDye,createGroomSampler} from './face-groom.js'
 import {samplePhoto} from './photo-field.js'
+import {strandLengths} from './strand-lengths.js'
 import {ribbonGeometry} from './fiber-ribbon.js'
 import {follicleMesh,tintFollicle,poseFollicle,showFollicles} from './fiber-contact.js'
 import {gpuBrowPose} from './brow-pose.js'
@@ -198,6 +199,7 @@ function trace(c,shape,edit,anchor,normal,probe,knots){
 
 function plant(style,look,anchor,normal,probe){
   const paint=createGroomSampler(look,'brows')
+  const scales=strandLengths(look,'brow')?.scales
   const roots=[],shavedRoots=[],knots=[],hairs=[],shaved=[],sites=[]
   const density=sat(style.density*.01)
   if(density)for(const c of browFollicles(style,anchor,probe,paint)){
@@ -210,6 +212,7 @@ function plant(style,look,anchor,normal,probe){
     if(!edit.density||!edit.guide&&rank>=density*coverage*edit.density*.5)continue
     if(edit.guide)root.guide=true
     const hair=shape(style,look,c,edit)
+    if(scales)hair.length=Math.min(.024,hair.length*(scales.get(root.id)??1))
     root.diameter=hair.diameter*1000 // Contact and export use millimetres.
     if(hair.length<=0){
       shavedRoots.push(root)
@@ -360,6 +363,7 @@ export function fittedBrows({anchor,triangles},parent,follower,probe){
     const s=fidelitySettings(style.fidelity),look={...style.fidelity,...s}
     const key=JSON.stringify([style.key,s.fiberSeed,s.browLengthMm,s.browDiameterMm,s.browLift,s.browDirection,
       s.browTaper,s.browVariation,s.browCurl,look.faceGroomPhoto?.brow,look.faceGroomPhoto?.locks,
+      strandLengths(look,'brow')?.revision,
       look.faceGroom?.filter(c=>c.region==='brows')??[]])
     const color=[look.browColor,s.browMelanin,s.browRedness,s.browGray,s.browGrayBrightness,s.browDyeColor,s.browDye].join('/')
     lightFibers(mesh,look,'brow')

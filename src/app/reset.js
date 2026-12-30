@@ -7,7 +7,7 @@ import {beardKeys,appearanceControls} from '../portrait/complexion.js'
 import {accents} from '../portrait/accents.js'
 import {ocularControls} from '../head/ocular.js'
 import {materialFiles} from '../studio/material-slots.js'
-import {textureSlots} from '../studio/overrides.js'
+import {paintSlots} from '../studio/overrides.js'
 import {responseDefaults} from '../extremities/foot-response.js'
 import {digitControls} from '../extremities/index.js'
 
@@ -115,7 +115,7 @@ export function restoreTab(s,base,tab,sub,head){
       'shade','renderStyle','pipelineSettings','drawingFit','calibrateDrawings','sideArmPose'])
     const keys=new Set([...Object.keys(s.look),...Object.keys(base.look)])
     restoreKeys(s.look,base.look,[...keys].filter(k=>!keep.has(k)))
-    restoreKeys(s.attachments,base.attachments,[...textureSlots,...materialFiles,...posedSlots])
+    restoreKeys(s.attachments,base.attachments,[...paintSlots,...materialFiles,...posedSlots])
   }
   return s
 }

@@ -1,7 +1,7 @@
 import {packVersion} from '../platform/host.js'
 import {isolatedModel} from './isolated.js'
 import {fittedMaterials} from './fitted-mesh.js'
-import {componentRoute} from './components.js'
+import {browserProfile,componentRoute} from './components.js'
 
 const networks=['body','face','skinning','pose','detail']
 let pending
@@ -26,7 +26,7 @@ export function session(get){
 export function workerNetwork(){
   function read(name){
     const r=new XMLHttpRequest()
-    r.open('GET',(import.meta.env?.MODE==='web'?'/character/':componentRoute)+name,false)
+    r.open('GET',(import.meta.env?.MODE==='web'?browserProfile:componentRoute)+name,false)
     r.responseType='arraybuffer'
     r.send()
     if(r.status!==200)throw Error('Missing local motion layer')

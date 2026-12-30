@@ -7,6 +7,7 @@ import {accents} from '../portrait/accents.js'
 import {maxPoints} from '../head/precision.js'
 import {checkSmoothing} from '../head/smoothing.js'
 import {checkFaceSteps} from '../head/operations.js'
+import {checkWrap} from '../head/wrap.js'
 import {anatomy} from '../head/anatomy.js'
 import {beardKeys,appearanceControls,defaults} from '../portrait/complexion.js'
 import {checkPartOffsets,migratePartOffsets} from '../head/part-offsets.js'
@@ -32,13 +33,14 @@ const fileLimit=faceLimit+1024*1024
 function checkFaceSize(doc,size,message='Face file too large'){
   if(size<=faceLimit)return
   if(size>fileLimit)throw Error(message)
-  const {localSmoothing,...head}=doc?.head??{}
+  const {localSmoothing,wrap,...head}=doc?.head??{}
   const {faceGroom,...look}=doc?.look??{}
   // Share the bounded extra space between verified brush paths and
-  // smoothing offsets. Applied blend snapshots count toward the base limit.
+  // smoothing or scan offsets. Blend snapshots count toward the base limit.
+  checkWrap(wrap)
   checkSmoothing(head.smoothing,localSmoothing)
   if(faceGroom!==undefined)readFidelity({faceGroom})
-  if((!localSmoothing&&!faceGroom?.length)||new Blob([JSON.stringify({...doc,head,look})]).size>faceLimit)
+  if((!localSmoothing&&!wrap&&!faceGroom?.length)||new Blob([JSON.stringify({...doc,head,look})]).size>faceLimit)
     throw Error(message)
 }
 

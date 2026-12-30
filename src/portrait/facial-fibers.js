@@ -1,4 +1,5 @@
 import {fittedSites} from './beard-sites.js'
+import {strandLengths} from './strand-lengths.js'
 import {applyGroomDye} from './face-groom.js'
 import {groomSites} from './groom-regions.js'
 import * as T from 'three'
@@ -353,7 +354,8 @@ function shapeKey(look,layer,withStrokes=true){
   }
   const values=['LengthMm','DiameterMm','Lift','Direction','Variation','Curl','Taper'].map(k=>look[layer+k])
   return JSON.stringify([density,values,withStrokes?look.faceGroom?.filter(s=>s.region===layer)??[]:null,
-    look.faceGroomPhoto?.[layer],fittedSites(look,layer)?.revision,look.faceFidelity,look.fiberSeed])
+    look.faceGroomPhoto?.[layer],fittedSites(look,layer)?.revision,strandLengths(look,layer)?.revision,
+    look.faceFidelity,look.fiberSeed])
 }
 
 function colorKey(look,layer){

@@ -28,6 +28,8 @@ import {makeStrokeTool} from './strokes.js'
 import {ocularFit} from './ocular.js'
 import {precisionLayer,lidClosure,bindLidTravel,storeLidTravel} from './precision.js'
 import {smoothingLayer,smoothingPins} from './smoothing.js'
+import {wrapLayer} from './wrap.js'
+import {headCacheKey} from './cache-key.js'
 import {createAnatomy} from './anatomy.js'
 import {readHead,HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.js'
 import {readLibrary,registerNeutral as storeNeutral,nativeIdentity,importedNeutral} from './library.js'
@@ -140,10 +142,11 @@ export async function loadHead(data,options={}){
     db.dmt=createDmt(projection)
     identityKey=geometryKey=shapeKey=undefined
   }
+  const keyForInfo=headCacheKey(),keyForShape=headCacheKey(),keyForFit=headCacheKey(),keyForView=headCacheKey()
   let infoKey,info
   function transformInfo(h,id){
     if(!db.regions)return
-    const key=id+JSON.stringify(h)
+    const key=keyForInfo(h,id)
     if(key!==infoKey){
       info=db.regions.bounds(identity(h),id)
       infoKey=key
@@ -169,7 +172,7 @@ export async function loadHead(data,options={}){
   const calibration=jawCalibration(db)
   const support=createSupport(calibration.model,anchor)
   const sculpt=createAnatomy(db,anchor),jaw=jawFit(calibration.model,anchor),orbit=ocularFit(db,anchor)
-  let socket,patches
+  let socket,patches,wrapped
   const layout={dnaToAnchor:db.fit,lashBase:base.slice(LIDS*3),blinkLeft:db.raw.indexOf('eyeBlinkL'),blinkRight:db.raw.indexOf('eyeBlinkR'),teethBase:base.slice(HEAD*3,LEFT*3),eyeLeftBase:base.slice(LEFT*3,RIGHT*3),eyeRightBase:base.slice(RIGHT*3,LIDS*3),teeth:db.teethFaces,toothUV:db.toothUV,eyeLeft:db.eyeLeftFaces,eyeRight:db.eyeRightFaces,
     lashAtlas:{vertex:db.lashAtlasVertex,faces:db.lashAtlasFaces,uv:db.lashAtlasUV,fans:db.lashFans},
     strips:db.strips,stripCounts:db.stripCounts,stripTop:db.stripTop}
@@ -228,10 +231,19 @@ export async function loadHead(data,options={}){
   function hasIdentity(id){
     return Object.hasOwn(allPresets,id)||!!nativeIdentity(db,id)
   }
-  function fitShape(base,{anatomy,precision:points,neckInfluence}){
+  function fitShape(base,{anatomy,precision:points,wrap,neckInfluence}){
     const structure=jaw(base,anatomy)
     const shaped=sculpt(calibration.place(base,support(structure,anatomy)),anatomy)
     const eyes=orbit(rig.browRest(shaped,anatomy),anatomy)
+    if(wrap){
+      // The dense solver protects the lid margins. Bake the result into
+      // both rest poses so a blink fades only the authored lid and point
+      // edits. Sharing the arrays keeps the existing fast path for playback.
+      wrapped??=wrapLayer(db)
+      const {open,rest}=eyes
+      eyes.open=wrapped(open,wrap)
+      eyes.rest=rest===open?eyes.open:wrapped(rest,wrap)
+    }
     return {eyes,shape:blendNeck(precision(eyes.open,points),neckInfluence)}
   }
   function smoothShape(base,settings,preview){
@@ -245,15 +257,15 @@ export async function loadHead(data,options={}){
     return {shape:smoothShape(shape,settings),eyes}
   }
   function fit(settings,preview){
-    const {expression,rawExpression,faceFidelity,tissue,smileCompression,smileStyle,teeth,lashes,precision:points,smoothing,localSmoothing,anatomy,hfVariant,hfStrength,hfRegions,hfIterations,neckFit,...shape}=settings
-    const key=JSON.stringify(shape)
+    const {expression,rawExpression,faceFidelity,tissue,smileCompression,smileStyle,teeth,lashes,precision:points,wrap,smoothing,localSmoothing,anatomy,hfVariant,hfStrength,hfRegions,hfIterations,neckFit,...shape}=settings
+    const key=keyForShape(shape)
     if(key!==shapeKey){
       const entry=importedNeutral(db,shape)
       patches=identity(shape)
       projected=entry?.clean?entry.displacement:shapeDelta(db,patches,shape)
       shapeKey=key
     }
-    const id=JSON.stringify([key,points,anatomy,hfVariant,hfStrength,hfRegions,hfIterations])
+    const id=keyForFit({wrap},key,points,anatomy,hfVariant,hfStrength,hfRegions,hfIterations)
     if(id!==identityKey){
       const result=fitShape(relief(projected,settings),settings)
       socket=result.eyes
@@ -340,7 +352,7 @@ export async function loadHead(data,options={}){
     // The body solver owns neck placement. It does not alter the local
     // identity, facial smoothing, eyelashes or expression.
     const {neckFit,...local}=settings
-    const key=JSON.stringify([local,inspectTeeth,!!preview])
+    const key=keyForView(local,inspectTeeth,!!preview)
     if(key!==geometryKey){
       let fitted=fit(settings,preview)
       // Solve contacts in the fitted identity before applying expression.
