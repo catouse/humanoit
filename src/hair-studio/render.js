@@ -172,19 +172,20 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
     motion.needsUpdate=true
     restVersion=motion.version
   }
-  // A single RG lookup supplies both radii. Leave the packed simulation
-  // field, legacy grooms and imported wigs on the existing R-only path.
+  // One lookup supplies both radii and the fitted upper-ear mask. The
+  // simulation field and imported wigs stay on the existing R-only path.
   const shortContact=!!(base.strandOnly&&field?.surface)
   let radii=field?.data??new Uint8Array(1)
   if(shortContact){
-    const pair=new Uint8Array(radii.length*2)
+    const packed=new Uint8Array(radii.length*4)
     for(let i=0;i<radii.length;i++){
-      pair[2*i]=radii[i]
-      pair[2*i+1]=field.surface[i]
+      packed[4*i]=radii[i]
+      packed[4*i+1]=field.surface[i]
+      packed[4*i+2]=field.upperEar?.[i]??0
     }
-    radii=pair
+    radii=packed
   }
-  const skin=new T.DataTexture(radii,field?.w??1,field?.h??1,shortContact?T.RGFormat:T.RedFormat)
+  const skin=new T.DataTexture(radii,field?.w??1,field?.h??1,shortContact?T.RGBAFormat:T.RedFormat)
   skin.magFilter=skin.minFilter=T.LinearFilter
   skin.wrapS=T.RepeatWrapping
   skin.needsUpdate=true
